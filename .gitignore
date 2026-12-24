@@ -23,3 +23,5 @@ next-env.d.ts
 .idea
 .DS_Store
 *.sw?
+.vercel
+.env*
