@@ -15,6 +15,7 @@ import {
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 export default function ReceiveDialog({ open, onOpenChange, sample }) {
   const [mode, setMode] = useState("accept");
@@ -89,7 +90,7 @@ export default function ReceiveDialog({ open, onOpenChange, sample }) {
           {mode === "reject" && (
             <>
               <Field label="Reason">
-                <select
+                <SelectField
                   className={inputClass}
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
@@ -99,7 +100,7 @@ export default function ReceiveDialog({ open, onOpenChange, sample }) {
                       {r.label}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </Field>
               <Field label="Note">
                 <input

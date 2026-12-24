@@ -15,6 +15,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { formatMoney } from "@/lib/hospital/format";
+import SelectField from "@/components/ui/select-field";
 
 // Damage, expiry write-off, count variance or a return. Above the threshold a
 // second approver must be named, and the movement records both people.
@@ -68,11 +69,11 @@ export default function AdjustStockDialog({ open, onOpenChange, batch, threshold
           }}
         >
           <Field label="Movement">
-            <select className={inputClass} value={form.kind} onChange={set("kind")}>
+            <SelectField className={inputClass} value={form.kind} onChange={set("kind")}>
               <option value="adjustment">Count adjustment</option>
               <option value="write_off">Write-off (damage / expiry)</option>
               <option value="return">Return to stock</option>
-            </select>
+            </SelectField>
           </Field>
 
           <Field label="Quantity change" hint="Negative removes units, positive adds them.">

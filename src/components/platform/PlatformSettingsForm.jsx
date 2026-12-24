@@ -8,6 +8,7 @@ import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { savePlatformSetting } from "@/lib/hospital/platform";
 import { usePlatformSetting } from "@/lib/hospital/queries";
+import SelectField from "@/components/ui/select-field";
 
 function Toggle({ label, hint, checked, onChange }) {
   return (
@@ -91,7 +92,7 @@ export default function PlatformSettingsForm() {
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Starting plan" hint="Its modules and limits follow the plan">
-            <select
+            <SelectField
               className={inputClass}
               value={value.default_plan_key}
               onChange={(e) => set({ default_plan_key: e.target.value })}
@@ -102,7 +103,7 @@ export default function PlatformSettingsForm() {
                   {plan.name}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </Field>
           <Field
             label="Trial length (days)"

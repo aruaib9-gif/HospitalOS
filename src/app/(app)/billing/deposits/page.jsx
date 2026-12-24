@@ -17,6 +17,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import Stat from "@/components/ui-kit/Stat";
 import PatientPicker from "@/components/patient/PatientPicker";
+import SelectField from "@/components/ui/select-field";
 
 
 function DepositsPage() {
@@ -109,7 +110,7 @@ function DepositsPage() {
                   />
                 </Field>
                 <Field label="Received as">
-                  <select
+                  <SelectField
                     className={inputClass}
                     value={funding}
                     onChange={(event) => setFunding(event.target.value)}
@@ -117,7 +118,7 @@ function DepositsPage() {
                     <option value="cash">Cash</option>
                     <option value="pos">POS / card</option>
                     <option value="transfer">Bank transfer</option>
-                  </select>
+                  </SelectField>
                 </Field>
               </div>
               <Field label="Reference">

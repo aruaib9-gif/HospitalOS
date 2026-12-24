@@ -17,6 +17,7 @@ import Button from "@/components/ui-kit/Button";
 import Stat from "@/components/ui-kit/Stat";
 import StatusPill from "@/components/ui-kit/StatusPill";
 import DoctorQueueRow from "@/components/queue/DoctorQueueRow";
+import SelectField from "@/components/ui/select-field";
 
 
 function DoctorQueue() {
@@ -59,7 +60,7 @@ function DoctorQueue() {
         description="Ordered by triage urgency, then by how long the patient has waited. The sickest patient is seen first, not the earliest arrival."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <SelectField
               value={clinicId}
               onChange={(event) => setClinicId(event.target.value)}
               className="h-9 rounded-lg border border-input bg-card px-2.5 text-[12.5px]"
@@ -71,7 +72,7 @@ function DoctorQueue() {
                   {c.name}
                 </option>
               ))}
-            </select>
+            </SelectField>
             <Button onClick={() => callMutation.mutate()} disabled={busy}>
               <BellRing className="h-3.5 w-3.5" strokeWidth={2} />
               Call next

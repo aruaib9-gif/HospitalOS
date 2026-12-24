@@ -11,6 +11,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import { useAudit } from "@/lib/hospital/queries";
 import { formatDateTime } from "@/lib/hospital/format";
+import SelectField from "@/components/ui/select-field";
 
 
 const ACTION_TONE = {
@@ -103,21 +104,21 @@ function AuditTrail() {
             <input className={inputClass} value={draft.patientMrn} onChange={set("patientMrn")} placeholder="GCH/2026/…" />
           </Field>
           <Field label="Action">
-            <select className={inputClass} value={draft.action} onChange={set("action")}>
+            <SelectField className={inputClass} value={draft.action} onChange={set("action")}>
               <option value="">Any</option>
               {ACTIONS.map((action) => (
                 <option key={action} value={action}>
                   {action.replace(/_/g, " ")}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </Field>
           <Field label="Outcome">
-            <select className={inputClass} value={draft.outcome} onChange={set("outcome")}>
+            <SelectField className={inputClass} value={draft.outcome} onChange={set("outcome")}>
               <option value="">Any</option>
               <option value="success">Success</option>
               <option value="denied">Denied</option>
-            </select>
+            </SelectField>
           </Field>
           <Field label="From">
             <input type="date" className={inputClass} value={draft.from} onChange={set("from")} />

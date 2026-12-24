@@ -12,6 +12,7 @@ import Button from "@/components/ui-kit/Button";
 import { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import StatusPill from "@/components/ui-kit/StatusPill";
+import SelectField from "@/components/ui/select-field";
 
 const STATUS_TONE = {
   ordered: "warning",
@@ -166,7 +167,7 @@ export default function LabOrderPanel({ encounterId, patientId, orders }) {
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <SelectField
             className={`${inputClass} min-w-0 flex-1`}
             value=""
             onChange={(event) => event.target.value && addTests([event.target.value])}
@@ -186,8 +187,8 @@ export default function LabOrderPanel({ encounterId, patientId, orders }) {
                 </optgroup>
               );
             })}
-          </select>
-          <select
+          </SelectField>
+          <SelectField
             className={`${inputClass} w-[110px]`}
             value={priority}
             onChange={(event) => setPriority(event.target.value)}
@@ -196,7 +197,7 @@ export default function LabOrderPanel({ encounterId, patientId, orders }) {
             <option value="routine">Routine</option>
             <option value="urgent">Urgent</option>
             <option value="stat">STAT</option>
-          </select>
+          </SelectField>
           <Button
             size="sm"
             disabled={!selected.length || mutation.isPending || !canOrder}

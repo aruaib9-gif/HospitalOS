@@ -18,6 +18,7 @@ import StatusPill from "@/components/ui-kit/StatusPill";
 import ReasonDialog from "@/components/pharmacy/ReasonDialog";
 import SafetyAlerts from "@/components/pharmacy/SafetyAlerts";
 import TallMan from "@/components/pharmacy/TallMan";
+import SelectField from "@/components/ui/select-field";
 
 const EMPTY = {
   medicationCode: "",
@@ -230,17 +231,17 @@ export default function PrescriptionPanel({
         <div className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Formulary medicine (generic)">
-              <select className={inputClass} value={form.medicationCode} onChange={set("medicationCode")}>
+              <SelectField className={inputClass} value={form.medicationCode} onChange={set("medicationCode")}>
                 <option value="">Select a medicine</option>
                 {medications.map((m) => (
                   <option key={m.code} value={m.code}>
                     {m.generic_name} {m.strength} · {m.form}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="Brand (optional)">
-              <select
+              <SelectField
                 className={inputClass}
                 value={form.productId}
                 onChange={set("productId")}
@@ -252,7 +253,7 @@ export default function PrescriptionPanel({
                     {b.brand_name}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
           </div>
 
@@ -291,25 +292,25 @@ export default function PrescriptionPanel({
               />
             </Field>
             <Field label="Unit">
-              <select className={inputClass} value={form.doseUnit} onChange={set("doseUnit")}>
+              <SelectField className={inputClass} value={form.doseUnit} onChange={set("doseUnit")}>
                 {DOSE_UNITS.map((u) => (
                   <option key={u} value={u}>{u}</option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="Route">
-              <select className={inputClass} value={form.route} onChange={set("route")}>
+              <SelectField className={inputClass} value={form.route} onChange={set("route")}>
                 {ROUTES.map((r) => (
                   <option key={r} value={r}>{r}</option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="Frequency">
-              <select className={inputClass} value={form.frequency} onChange={set("frequency")}>
+              <SelectField className={inputClass} value={form.frequency} onChange={set("frequency")}>
                 {FREQUENCIES.map((f) => (
                   <option key={f.value} value={f.value}>{f.label}</option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="Duration (days)">
               <input
@@ -351,7 +352,7 @@ export default function PrescriptionPanel({
               Save draft
             </Button>
             {formulary?.orderSets?.length > 0 && (
-              <select
+              <SelectField
                 className="h-8 rounded-lg border border-border bg-card px-2 text-[11.5px] text-muted-foreground"
                 value=""
                 onChange={(event) => applyOrderSet(event.target.value)}
@@ -360,7 +361,7 @@ export default function PrescriptionPanel({
                 {formulary.orderSets.map((s) => (
                   <option key={s.code} value={s.code}>{s.label}</option>
                 ))}
-              </select>
+              </SelectField>
             )}
           </div>
 

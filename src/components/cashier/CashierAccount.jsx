@@ -17,6 +17,7 @@ import PaymentDialog from "@/components/billing/PaymentDialog";
 import PaymentLinkDialog from "@/components/billing/PaymentLinkDialog";
 import DiscountDialog from "@/components/billing/DiscountDialog";
 import AccountReceipts from "@/components/cashier/AccountReceipts";
+import SelectField from "@/components/ui/select-field";
 
 const INVOICE_TONE = { open: "warning", part_paid: "info", paid: "success", void: "neutral" };
 const CHARGE_TONE = {
@@ -75,7 +76,7 @@ function DepositForm({ patientId }) {
         />
       </Field>
       <Field label="Received as" className="w-[150px]">
-        <select
+        <SelectField
           className={inputClass}
           value={funding}
           onChange={(event) => setFunding(event.target.value)}
@@ -83,7 +84,7 @@ function DepositForm({ patientId }) {
           <option value="cash">Cash</option>
           <option value="pos">POS / card</option>
           <option value="transfer">Bank transfer</option>
-        </select>
+        </SelectField>
       </Field>
       <Field label="Reference" className="min-w-[180px] flex-1">
         <input

@@ -9,6 +9,7 @@ import ErrorNote from "@/components/ui-kit/ErrorNote";
 import StatusPill from "@/components/ui-kit/StatusPill";
 import { sectionLabel } from "@/lib/hospital/labReference";
 import { waitLabel } from "@/lib/hospital/format";
+import SelectField from "@/components/ui/select-field";
 
 const PRIORITY_TONE = { urgent: "warning", stat: "danger" };
 
@@ -108,7 +109,7 @@ export default function BenchRow({ order }) {
           </Field>
         ) : (
           <Field label="Flag">
-            <select
+            <SelectField
               className={inputClass}
               value={flagOverride}
               onChange={(event) => setFlagOverride(event.target.value)}
@@ -116,7 +117,7 @@ export default function BenchRow({ order }) {
               <option value="normal">Normal</option>
               <option value="low">Low</option>
               <option value="high">High</option>
-            </select>
+            </SelectField>
           </Field>
         )}
         <Field label="Comment">

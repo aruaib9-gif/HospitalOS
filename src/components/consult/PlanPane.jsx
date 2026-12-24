@@ -20,6 +20,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 const TYPE_TONE = { provisional: "warning", differential: "info", final: "success" };
 
@@ -103,7 +104,7 @@ export default function PlanPane({ data, encounterId, children }) {
                 </div>
                 {data.capabilities.diagnose && !closed && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <select
+                    <SelectField
                       value={diagnosis.type}
                       onChange={(event) =>
                         stateMutation.mutate({ diagnosisId: diagnosis.id, type: event.target.value })
@@ -114,8 +115,8 @@ export default function PlanPane({ data, encounterId, children }) {
                       <option value="provisional">Provisional</option>
                       <option value="differential">Differential</option>
                       <option value="final">Final</option>
-                    </select>
-                    <select
+                    </SelectField>
+                    <SelectField
                       value={diagnosis.status}
                       onChange={(event) =>
                         stateMutation.mutate({
@@ -130,7 +131,7 @@ export default function PlanPane({ data, encounterId, children }) {
                       <option value="chronic">Chronic</option>
                       <option value="resolved">Resolved</option>
                       <option value="entered_in_error">Entered in error</option>
-                    </select>
+                    </SelectField>
                     <button
                       type="button"
                       onClick={() =>
@@ -260,7 +261,7 @@ export default function PlanPane({ data, encounterId, children }) {
                     />
                   </Field>
                   <Field label="Urgency">
-                    <select
+                    <SelectField
                       className={inputClass}
                       value={referralForm.urgency}
                       onChange={(event) =>
@@ -270,7 +271,7 @@ export default function PlanPane({ data, encounterId, children }) {
                       <option value="routine">Routine</option>
                       <option value="urgent">Urgent</option>
                       <option value="emergency">Emergency</option>
-                    </select>
+                    </SelectField>
                   </Field>
                   <ErrorNote error={referralMutation.error} />
                   <div className="flex justify-end gap-2">

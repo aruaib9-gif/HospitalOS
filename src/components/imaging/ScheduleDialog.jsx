@@ -8,6 +8,7 @@ import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { modalityLabel } from "@/lib/hospital/imagingReference";
+import SelectField from "@/components/ui/select-field";
 
 export default function ScheduleDialog({ order, rooms = [], onClose }) {
   const queryClient = useQueryClient();
@@ -53,11 +54,11 @@ export default function ScheduleDialog({ order, rooms = [], onClose }) {
             </p>
           ) : (
             <Field label="Room">
-              <select className={inputClass} value={roomId} onChange={(e) => setRoomId(e.target.value)}>
+              <SelectField className={inputClass} value={roomId} onChange={(e) => setRoomId(e.target.value)}>
                 {matching.map((room) => (
                   <option key={room.id} value={room.id}>{room.name}</option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
           )}
           <Field label="Date and time">

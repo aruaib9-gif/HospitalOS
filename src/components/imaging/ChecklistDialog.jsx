@@ -7,6 +7,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 export default function ChecklistDialog({ order, checklist, onClose }) {
   const queryClient = useQueryClient();
@@ -101,12 +102,12 @@ export default function ChecklistDialog({ order, checklist, onClose }) {
           )}
 
           <Field label="Pregnancy">
-            <select className={inputClass} value={form.pregnancyAnswer} onChange={(e) => set("pregnancyAnswer", e.target.value)}>
+            <SelectField className={inputClass} value={form.pregnancyAnswer} onChange={(e) => set("pregnancyAnswer", e.target.value)}>
               <option value="not_asked">Not asked / not applicable</option>
               <option value="not_pregnant">Not pregnant</option>
               <option value="possibly_pregnant">Possibly pregnant</option>
               <option value="pregnant">Pregnant</option>
-            </select>
+            </SelectField>
           </Field>
 
           {order?.contrast && (

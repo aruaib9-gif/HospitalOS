@@ -7,6 +7,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 export default function VerifyDialog({ subjectType, subjectId, label, onClose }) {
   const queryClient = useQueryClient();
@@ -44,18 +45,18 @@ export default function VerifyDialog({ subjectType, subjectId, label, onClose })
         </DialogHeader>
         <div className="space-y-3">
           <Field label="Checked against">
-            <select className={inputClass} value={form.method} onChange={(e) => set("method", e.target.value)}>
+            <SelectField className={inputClass} value={form.method} onChange={(e) => set("method", e.target.value)}>
               <option value="regulator_portal">Regulator portal</option>
               <option value="sighted_original">Sighted the original</option>
               <option value="employer_letter">Employer letter</option>
-            </select>
+            </SelectField>
           </Field>
           <Field label="Outcome">
-            <select className={inputClass} value={form.outcome} onChange={(e) => set("outcome", e.target.value)}>
+            <SelectField className={inputClass} value={form.outcome} onChange={(e) => set("outcome", e.target.value)}>
               <option value="verified">Verified</option>
               <option value="rejected">Could not verify</option>
               <option value="revoked">Revoked by the regulator</option>
-            </select>
+            </SelectField>
           </Field>
           <Field label="Note" hint="What you saw — the number, the register entry, who you spoke to.">
             <textarea className={inputClass} rows={3} value={form.note} onChange={(e) => set("note", e.target.value)} maxLength={400} />

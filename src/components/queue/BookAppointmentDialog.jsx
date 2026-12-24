@@ -17,6 +17,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import PatientPicker from "@/components/patient/PatientPicker";
+import SelectField from "@/components/ui/select-field";
 
 const todayKey = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
@@ -114,7 +115,7 @@ export default function BookAppointmentDialog({ clinics, trigger, defaultClinicI
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Clinic">
-              <select
+              <SelectField
                 className={inputClass}
                 value={clinicId}
                 onChange={(e) => {
@@ -131,7 +132,7 @@ export default function BookAppointmentDialog({ clinics, trigger, defaultClinicI
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="Date">
               <input
@@ -159,7 +160,7 @@ export default function BookAppointmentDialog({ clinics, trigger, defaultClinicI
                 No clinician has a session in this clinic on that day.
               </p>
             ) : (
-              <select
+              <SelectField
                 className={inputClass}
                 value={clinicianId}
                 onChange={(e) => {
@@ -175,7 +176,7 @@ export default function BookAppointmentDialog({ clinics, trigger, defaultClinicI
                     {s.clinician_name} · {s.start_time}–{s.end_time} · {s.slot_minutes} min
                   </option>
                 ))}
-              </select>
+              </SelectField>
             )}
           </Field>
 

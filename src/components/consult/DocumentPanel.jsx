@@ -9,6 +9,7 @@ import { formatDateTime } from "@/lib/hospital/format";
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const ACCEPTED = ["application/pdf", "image/jpeg", "image/png"];
@@ -131,7 +132,7 @@ export default function DocumentPanel({ encounterId, documents }) {
             <FileUp className="h-3.5 w-3.5" strokeWidth={2} />
             {file ? file.name : "Choose PDF or image"}
           </Button>
-          <select
+          <SelectField
             value={docType}
             onChange={(event) => setDocType(event.target.value)}
             className="h-8 rounded-lg border border-input bg-card px-2 text-[11.5px]"
@@ -143,7 +144,7 @@ export default function DocumentPanel({ encounterId, documents }) {
             <option value="consent">Consent</option>
             <option value="identity">Identity document</option>
             <option value="correspondence">Correspondence</option>
-          </select>
+          </SelectField>
         </div>
 
         {file && (

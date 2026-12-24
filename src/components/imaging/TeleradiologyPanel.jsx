@@ -10,6 +10,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import StatusPill from "@/components/ui-kit/StatusPill";
+import SelectField from "@/components/ui/select-field";
 
 const toLocal = (date) =>
   new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -109,7 +110,7 @@ export default function TeleradiologyPanel() {
               </p>
             ) : (
               <Field label="Radiologist">
-                <select
+                <SelectField
                   className={inputClass}
                   value={form.staffProfileId}
                   onChange={(e) => set("staffProfileId", e.target.value)}
@@ -120,7 +121,7 @@ export default function TeleradiologyPanel() {
                       {person.name} · {person.email}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </Field>
             )}
             <div className="flex flex-wrap gap-1.5">

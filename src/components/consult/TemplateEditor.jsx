@@ -8,6 +8,7 @@ import Panel from "@/components/ui-kit/Panel";
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 function TemplateForm({ template, savedId }) {
   const [name, setName] = useState(template.name);
@@ -72,7 +73,7 @@ function TemplateForm({ template, savedId }) {
                 onChange={(e) => updateField(index, { label: e.target.value })}
                 aria-label="Field label"
               />
-              <select
+              <SelectField
                 className="h-[34px] rounded-lg border border-input bg-card px-2 text-[11.5px]"
                 value={field.kind}
                 onChange={(e) => updateField(index, { kind: e.target.value })}
@@ -81,7 +82,7 @@ function TemplateForm({ template, savedId }) {
                 <option value="text">Short text</option>
                 <option value="textarea">Long text</option>
                 <option value="select">Choice list</option>
-              </select>
+              </SelectField>
               <button
                 type="button"
                 onClick={() => setFields((prev) => prev.filter((_, i) => i !== index))}

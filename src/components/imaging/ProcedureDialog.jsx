@@ -8,6 +8,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 export default function ProcedureDialog({ procedure, onClose }) {
   const queryClient = useQueryClient();
@@ -65,11 +66,11 @@ export default function ProcedureDialog({ procedure, onClose }) {
               <input className={inputClass} value={form.code} onChange={(e) => set("code", e.target.value)} maxLength={40} />
             </Field>
             <Field label="Modality">
-              <select className={inputClass} value={form.modality} onChange={(e) => set("modality", e.target.value)}>
+              <SelectField className={inputClass} value={form.modality} onChange={(e) => set("modality", e.target.value)}>
                 {Object.keys(MODALITY_META).map((key) => (
                   <option key={key} value={key}>{MODALITY_META[key].label}</option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
           </div>
           <Field label="Name">
@@ -91,11 +92,11 @@ export default function ProcedureDialog({ procedure, onClose }) {
               <input type="number" className={inputClass} value={form.durationMinutes} onChange={(e) => set("durationMinutes", e.target.value)} />
             </Field>
             <Field label="Report template">
-              <select className={inputClass} value={form.reportTemplate} onChange={(e) => set("reportTemplate", e.target.value)}>
+              <SelectField className={inputClass} value={form.reportTemplate} onChange={(e) => set("reportTemplate", e.target.value)}>
                 {REPORT_TEMPLATES.map((template) => (
                   <option key={template.code} value={template.code}>{template.name}</option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
           </div>
           <label className="flex items-center gap-2 text-[12px]">

@@ -15,6 +15,7 @@ import {
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 const EMPTY = {
   given_name: "",
@@ -95,12 +96,12 @@ export default function RegisterPatientDialog({ trigger }) {
               <input required className={inputClass} value={form.family_name} onChange={set("family_name")} />
             </Field>
             <Field label="Sex">
-              <select className={inputClass} value={form.sex} onChange={set("sex")}>
+              <SelectField className={inputClass} value={form.sex} onChange={set("sex")}>
                 <option value="female">Female</option>
                 <option value="male">Male</option>
                 <option value="other">Other</option>
                 <option value="unknown">Unknown</option>
-              </select>
+              </SelectField>
             </Field>
             <Field label="Date of birth">
               <input type="date" className={inputClass} value={form.birth_date} onChange={set("birth_date")} />
@@ -109,12 +110,12 @@ export default function RegisterPatientDialog({ trigger }) {
               <input className={inputClass} value={form.phone} onChange={set("phone")} inputMode="tel" />
             </Field>
             <Field label="Blood group">
-              <select className={inputClass} value={form.blood_group} onChange={set("blood_group")}>
+              <SelectField className={inputClass} value={form.blood_group} onChange={set("blood_group")}>
                 <option value="">Unknown</option>
                 {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((g) => (
                   <option key={g} value={g}>{g}</option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="City" className="sm:col-span-1">
               <input className={inputClass} value={form.city} onChange={set("city")} />
@@ -134,12 +135,12 @@ export default function RegisterPatientDialog({ trigger }) {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Payer">
-              <select className={inputClass} value={form.payer_type} onChange={set("payer_type")}>
+              <SelectField className={inputClass} value={form.payer_type} onChange={set("payer_type")}>
                 <option value="self_pay">Self pay</option>
                 <option value="hmo">HMO</option>
                 <option value="corporate">Corporate</option>
                 <option value="nhia">NHIA</option>
-              </select>
+              </SelectField>
             </Field>
             <Field label="HMO name">
               <input

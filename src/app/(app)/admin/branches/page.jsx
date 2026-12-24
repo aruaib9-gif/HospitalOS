@@ -14,6 +14,7 @@ import Field, { inputClass } from "@/components/ui-kit/Field";
 import StatusPill from "@/components/ui-kit/StatusPill";
 import { useOrg } from "@/lib/hospital/queries";
 import { saveBranch } from "@/lib/hospital/org";
+import SelectField from "@/components/ui/select-field";
 
 
 const EMPTY = { id: "", name: "", code: "", address: "", state: "", phone: "", status: "active" };
@@ -70,10 +71,10 @@ function BranchesPage() {
                 />
               </Field>
               <Field label="Status">
-                <select className={inputClass} value={form.status} onChange={set("status")}>
+                <SelectField className={inputClass} value={form.status} onChange={set("status")}>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
-                </select>
+                </SelectField>
               </Field>
             </div>
             <Field label="Address">

@@ -7,6 +7,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 export default function AssignDialog({ roster, staff, templates, assignment, initial, canOverride, onClose }) {
   const queryClient = useQueryClient();
@@ -62,7 +63,7 @@ export default function AssignDialog({ roster, staff, templates, assignment, ini
         </DialogHeader>
         <div className="space-y-3">
           <Field label="Staff member">
-            <select className={inputClass} value={form.staffId} onChange={(e) => set("staffId", e.target.value)}>
+            <SelectField className={inputClass} value={form.staffId} onChange={(e) => set("staffId", e.target.value)}>
               <option value="">Choose…</option>
               {staff.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -70,7 +71,7 @@ export default function AssignDialog({ roster, staff, templates, assignment, ini
                   {p.grade ? ` (${p.grade})` : ""}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Date">
@@ -84,13 +85,13 @@ export default function AssignDialog({ roster, staff, templates, assignment, ini
               />
             </Field>
             <Field label="Shift">
-              <select className={inputClass} value={form.shiftTemplateId} onChange={(e) => set("shiftTemplateId", e.target.value)}>
+              <SelectField className={inputClass} value={form.shiftTemplateId} onChange={(e) => set("shiftTemplateId", e.target.value)}>
                 {templates.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.code} {t.name} ({t.start_time}–{t.end_time})
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
           </div>
 

@@ -7,6 +7,7 @@ import { addDiagnosis, searchDiagnosis } from "@/lib/hospital/clinical-record";
 import { inputClass } from "@/components/ui-kit/Field";
 import Button from "@/components/ui-kit/Button";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 export default function DiagnosisSearch({ encounterId, disabled }) {
   const [query, setQuery] = useState("");
@@ -56,7 +57,7 @@ export default function DiagnosisSearch({ encounterId, disabled }) {
             aria-label="Search ICD-10"
           />
         </div>
-        <select
+        <SelectField
           value={type}
           onChange={(event) => setType(event.target.value)}
           disabled={disabled}
@@ -66,7 +67,7 @@ export default function DiagnosisSearch({ encounterId, disabled }) {
           <option value="provisional">Provisional</option>
           <option value="differential">Differential</option>
           <option value="final">Final</option>
-        </select>
+        </SelectField>
       </div>
 
       {open && query.trim().length >= 2 && (

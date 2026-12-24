@@ -19,6 +19,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import StatusPill from "@/components/ui-kit/StatusPill";
+import SelectField from "@/components/ui/select-field";
 
 const STATUS_TONE = {
   draft: "warning",
@@ -169,11 +170,11 @@ export default function ReportEditor({ data }) {
         {!signed && (
           <>
             <Field label="Template">
-              <select className={inputClass} value={templateCode} onChange={(e) => applyTemplate(e.target.value)}>
+              <SelectField className={inputClass} value={templateCode} onChange={(e) => applyTemplate(e.target.value)}>
                 {templates.map((t) => (
                   <option key={t.code} value={t.code}>{t.name}</option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
 
             {template?.fields?.length > 0 && (
@@ -181,7 +182,7 @@ export default function ReportEditor({ data }) {
                 {template.fields.map((field) => (
                   <Field key={field.key} label={`${field.label}${field.unit ? ` (${field.unit})` : ""}`}>
                     {field.type === "select" ? (
-                      <select
+                      <SelectField
                         className={inputClass}
                         value={structured[field.key] || ""}
                         onChange={(e) => setStructured((prev) => ({ ...prev, [field.key]: e.target.value }))}
@@ -190,7 +191,7 @@ export default function ReportEditor({ data }) {
                         {(field.options || []).map((option) => (
                           <option key={option} value={option}>{option}</option>
                         ))}
-                      </select>
+                      </SelectField>
                     ) : (
                       <input
                         type={field.type === "number" ? "number" : "text"}
@@ -240,7 +241,7 @@ export default function ReportEditor({ data }) {
               {critical && (
                 <>
                   <Field label="Category">
-                    <select
+                    <SelectField
                       className={inputClass}
                       value={criticalCategory}
                       onChange={(e) => setCriticalCategory(e.target.value)}
@@ -249,7 +250,7 @@ export default function ReportEditor({ data }) {
                       {CRITICAL_CATEGORIES.map((category) => (
                         <option key={category} value={category}>{category}</option>
                       ))}
-                    </select>
+                    </SelectField>
                   </Field>
                   <Field label="What must the clinician know" hint="No clinical detail is sent — only that the report is ready.">
                     <input

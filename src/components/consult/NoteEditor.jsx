@@ -10,6 +10,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import SmartPhraseMenu from "@/components/consult/SmartPhraseMenu";
+import SelectField from "@/components/ui/select-field";
 
 const AUTOSAVE_MS = 10_000;
 
@@ -190,7 +191,7 @@ export default function NoteEditor({ data, encounterId }) {
       action={
         <div className="flex items-center gap-1.5">
           {data.templates.length > 1 && !draft && (
-            <select
+            <SelectField
               value={templateCode}
               onChange={(event) => setTemplateCode(event.target.value)}
               className="h-8 rounded-lg border border-input bg-card px-2 text-[11.5px]"
@@ -201,7 +202,7 @@ export default function NoteEditor({ data, encounterId }) {
                   {t.name}
                 </option>
               ))}
-            </select>
+            </SelectField>
           )}
           <SmartPhraseMenu
             phrases={data.phrases}
@@ -249,7 +250,7 @@ export default function NoteEditor({ data, encounterId }) {
           {fields.map((field, index) => (
             <Field key={field.key} label={`${index + 1}. ${field.label}`}>
               {field.kind === "select" ? (
-                <select
+                <SelectField
                   ref={(node) => {
                     inputs.current[field.key] = node;
                   }}
@@ -264,7 +265,7 @@ export default function NoteEditor({ data, encounterId }) {
                       {option}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               ) : field.kind === "text" ? (
                 <input
                   ref={(node) => {

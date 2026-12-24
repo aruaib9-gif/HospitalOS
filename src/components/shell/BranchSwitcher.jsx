@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
+import SelectField from "@/components/ui/select-field";
 
 const KEY = "hos.branch";
 
@@ -42,17 +43,18 @@ export default function BranchSwitcher({ branches, value, onChange }) {
     <label className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1">
       <Building2 className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
       <span className="sr-only">Working branch</span>
-      <select
+      <SelectField
         value={value || ""}
         onChange={(event) => onChange(event.target.value)}
-        className="bg-transparent text-[12px] font-medium text-foreground focus:outline-none"
+        aria-label="Working branch"
+        className="h-6 w-auto gap-1 border-0 bg-transparent px-0 text-[12px] font-medium text-foreground hover:border-0 focus-visible:ring-0 data-[state=open]:ring-0"
       >
         {branches.map((b) => (
           <option key={b.id} value={b.id}>
             {b.name}
           </option>
         ))}
-      </select>
+      </SelectField>
     </label>
   );
 }

@@ -8,6 +8,7 @@ import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import StatusPill from "@/components/ui-kit/StatusPill";
 import { useColleagueShifts } from "@/lib/hospital/workforceQueries";
+import SelectField from "@/components/ui/select-field";
 
 const TONE = { requested: "warning", counterparty_agreed: "info", approved: "success", declined: "danger", cancelled: "neutral" };
 
@@ -53,17 +54,17 @@ export default function SwapPanel({ rows = [], myAssignments = [], canApprove, m
       <div className="space-y-3 border-b border-border p-4">
         <p className="font-heading text-[12.5px] font-semibold">Propose a swap</p>
         <Field label="My shift">
-          <select className={inputClass} value={form.assignmentId} onChange={(e) => { set("assignmentId", e.target.value); set("targetAssignmentId", ""); }}>
+          <SelectField className={inputClass} value={form.assignmentId} onChange={(e) => { set("assignmentId", e.target.value); set("targetAssignmentId", ""); }}>
             <option value="">Choose one of my published shifts…</option>
             {mine.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.date} · {a.shift_code} {a.shift_name} · {a.unit_name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </Field>
         <Field label="Their shift" hint={chosen ? "Only colleagues in the same unit are shown." : "Pick your shift first."}>
-          <select
+          <SelectField
             className={inputClass}
             value={form.targetAssignmentId}
             onChange={(e) => set("targetAssignmentId", e.target.value)}
@@ -75,7 +76,7 @@ export default function SwapPanel({ rows = [], myAssignments = [], canApprove, m
                 {a.date} · {a.shift_code} {a.shift_name} · {a.staff_name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </Field>
         <Field label="Reason">
           <input className={inputClass} value={form.reason} onChange={(e) => set("reason", e.target.value)} maxLength={300} />

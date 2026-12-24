@@ -12,6 +12,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import PatientPicker from "@/components/patient/PatientPicker";
+import SelectField from "@/components/ui/select-field";
 
 function MatchForm({ payment, onDone }) {
   const { data } = usePatientAccount(payment.patient_id);
@@ -42,7 +43,7 @@ function MatchForm({ payment, onDone }) {
       }}
     >
       <Field label="Apply to invoice" className="min-w-[220px] flex-1">
-        <select
+        <SelectField
           className={inputClass}
           value={invoiceId}
           onChange={(event) => setInvoiceId(event.target.value)}
@@ -53,7 +54,7 @@ function MatchForm({ payment, onDone }) {
               {invoice.invoice_number} — {formatMoney(invoice.balance_kobo)} due
             </option>
           ))}
-        </select>
+        </SelectField>
       </Field>
       <Button type="submit" size="sm" disabled={mutation.isPending}>
         <Check className="h-3.5 w-3.5" strokeWidth={2} />

@@ -14,6 +14,7 @@ import {
   reactivateStaff,
   revokeAssignment,
 } from "@/lib/hospital/team";
+import SelectField from "@/components/ui/select-field";
 
 const STATUS_TONE = { active: "success", invited: "warning", locked: "danger", deactivated: "neutral" };
 
@@ -122,21 +123,21 @@ export default function StaffRow({ member, branches, departments, roles }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <select value={roleKey} onChange={(event) => setRoleKey(event.target.value)} className={`${inputClass} h-8 w-auto py-1`}>
+        <SelectField value={roleKey} onChange={(event) => setRoleKey(event.target.value)} className={`${inputClass} h-8 w-auto py-1`}>
           {roles.map((role) => (
             <option key={role.key} value={role.key}>
               {role.name}
             </option>
           ))}
-        </select>
-        <select value={branchId} onChange={(event) => setBranchId(event.target.value)} className={`${inputClass} h-8 w-auto py-1`}>
+        </SelectField>
+        <SelectField value={branchId} onChange={(event) => setBranchId(event.target.value)} className={`${inputClass} h-8 w-auto py-1`}>
           <option value="">All branches</option>
           {branches.map((branch) => (
             <option key={branch.id} value={branch.id}>
               {branch.name}
             </option>
           ))}
-        </select>
+        </SelectField>
         <Button
           size="sm"
           variant="outline"

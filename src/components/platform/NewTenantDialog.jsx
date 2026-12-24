@@ -15,6 +15,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { createTenant } from "@/lib/hospital/platform";
+import SelectField from "@/components/ui/select-field";
 
 const TYPES = [
   { value: "private_hospital", label: "Private hospital" },
@@ -80,13 +81,13 @@ export default function NewTenantDialog({ open, onOpenChange }) {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Facility type">
-              <select className={inputClass} value={form.facility_type} onChange={set("facility_type")}>
+              <SelectField className={inputClass} value={form.facility_type} onChange={set("facility_type")}>
                 {TYPES.map((t) => (
                   <option key={t.value} value={t.value}>
                     {t.label}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="State">
               <input className={inputClass} value={form.state} onChange={set("state")} />

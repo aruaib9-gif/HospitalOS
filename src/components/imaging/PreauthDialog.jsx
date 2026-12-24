@@ -7,6 +7,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 export default function PreauthDialog({ order, onClose }) {
   const queryClient = useQueryClient();
@@ -43,10 +44,10 @@ export default function PreauthDialog({ order, onClose }) {
             {order?.hmo_name || "HMO"} · {order?.patient_name} · {order?.urgency}
           </p>
           <Field label="Decision">
-            <select className={inputClass} value={decision} onChange={(e) => setDecision(e.target.value)}>
+            <SelectField className={inputClass} value={decision} onChange={(e) => setDecision(e.target.value)}>
               <option value="approved">Approved — record the authorisation</option>
               <option value="declined">Declined</option>
-            </select>
+            </SelectField>
           </Field>
           <Field label="Authorisation reference" hint="From the HMO or the UHAMP portal.">
             <input className={inputClass} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={60} />

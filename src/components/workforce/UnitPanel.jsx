@@ -7,6 +7,7 @@ import { CERT_LIBRARY } from "@/lib/hospital/workforceReference";
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 const EMPTY = { name: "", code: "", unitType: "ward", bedCapacity: 0, requiredCertifications: [], headStaffId: "" };
 
@@ -65,19 +66,19 @@ export default function UnitPanel({ units = [], staff = [] }) {
           </Field>
         </div>
         <Field label="Type">
-          <select className={inputClass} value={form.unitType} onChange={(e) => set("unitType", e.target.value)}>
+          <SelectField className={inputClass} value={form.unitType} onChange={(e) => set("unitType", e.target.value)}>
             {["ward", "icu", "theatre", "opd", "emergency", "lab", "pharmacy", "imaging", "other"].map((t) => (
               <option key={t} value={t}>{t}</option>
             ))}
-          </select>
+          </SelectField>
         </Field>
         <Field label="Unit manager">
-          <select className={inputClass} value={form.headStaffId} onChange={(e) => set("headStaffId", e.target.value)}>
+          <SelectField className={inputClass} value={form.headStaffId} onChange={(e) => set("headStaffId", e.target.value)}>
             <option value="">Not set</option>
             {staff.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
-          </select>
+          </SelectField>
         </Field>
       </div>
 

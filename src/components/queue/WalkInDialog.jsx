@@ -15,6 +15,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import PatientPicker from "@/components/patient/PatientPicker";
+import SelectField from "@/components/ui/select-field";
 
 const newRef = () =>
   typeof crypto !== "undefined" && crypto.randomUUID
@@ -112,7 +113,7 @@ export default function WalkInDialog({ clinics, trigger }) {
           <form onSubmit={submit} className="space-y-4">
             <PatientPicker value={patient} onSelect={setPatient} autoFocus />
             <Field label="Clinic">
-              <select
+              <SelectField
                 required
                 className={inputClass}
                 value={clinicId}
@@ -124,7 +125,7 @@ export default function WalkInDialog({ clinics, trigger }) {
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
 
             <ErrorNote error={mutation.error} />

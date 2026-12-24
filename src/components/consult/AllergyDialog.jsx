@@ -15,6 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 export default function AllergyDialog({ patientId, encounterId, trigger }) {
   const [open, setOpen] = useState(false);
@@ -86,7 +87,7 @@ export default function AllergyDialog({ patientId, encounterId, trigger }) {
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Severity">
-              <select
+              <SelectField
                 className={inputClass}
                 value={form.severity}
                 onChange={(event) => setForm((p) => ({ ...p, severity: event.target.value }))}
@@ -95,17 +96,17 @@ export default function AllergyDialog({ patientId, encounterId, trigger }) {
                 <option value="moderate">Moderate</option>
                 <option value="severe">Severe</option>
                 <option value="life_threatening">Life threatening</option>
-              </select>
+              </SelectField>
             </Field>
             <Field label="Verification">
-              <select
+              <SelectField
                 className={inputClass}
                 value={form.verification}
                 onChange={(event) => setForm((p) => ({ ...p, verification: event.target.value }))}
               >
                 <option value="confirmed">Confirmed</option>
                 <option value="unconfirmed">Unconfirmed (patient reports)</option>
-              </select>
+              </SelectField>
             </Field>
           </div>
           <Field label="Note">

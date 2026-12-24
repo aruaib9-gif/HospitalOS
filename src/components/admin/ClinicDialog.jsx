@@ -14,6 +14,7 @@ import {
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 export default function ClinicDialog({ clinic, trigger }) {
   const [open, setOpen] = useState(false);
@@ -97,10 +98,10 @@ export default function ClinicDialog({ clinic, trigger }) {
             </Field>
           </div>
           <Field label="Status">
-            <select className={inputClass} value={form.status} onChange={set("status")}>
+            <SelectField className={inputClass} value={form.status} onChange={set("status")}>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
-            </select>
+            </SelectField>
           </Field>
 
           <ErrorNote error={mutation.error} />

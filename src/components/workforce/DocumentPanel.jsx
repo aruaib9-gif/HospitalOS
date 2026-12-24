@@ -8,6 +8,7 @@ import { addCredentialDocument } from "@/lib/hospital/credentials";
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 export default function DocumentPanel({ staffId, documents = [], canUpload }) {
   const queryClient = useQueryClient();
@@ -61,12 +62,12 @@ export default function DocumentPanel({ staffId, documents = [], canUpload }) {
       {canUpload && (
         <div className="grid grid-cols-[1fr_auto] items-end gap-2">
           <Field label="Upload certificate or proof">
-            <select className={inputClass} value={kind} onChange={(e) => setKind(e.target.value)}>
+            <SelectField className={inputClass} value={kind} onChange={(e) => setKind(e.target.value)}>
               <option value="licence">Licence certificate</option>
               <option value="certificate">Training certificate</option>
               <option value="renewal_proof">Renewal proof of payment</option>
               <option value="identity">Identity document</option>
-            </select>
+            </SelectField>
           </Field>
           <div>
             <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={upload} />

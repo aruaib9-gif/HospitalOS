@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { postJson } from "@/lib/rpc";
+import SelectField from "@/components/ui/select-field";
 
 const CONTACT_EMAIL = "hello@hospitalos.com.ng";
 
@@ -163,7 +164,7 @@ export default function ContactDialog({ className, children }) {
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor={`${id}-facility_type`}>Facility type</Label>
-                  <select
+                  <SelectField
                     {...field("facility_type")}
                     className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                   >
@@ -172,7 +173,7 @@ export default function ContactDialog({ className, children }) {
                         {label}
                       </option>
                     ))}
-                  </select>
+                  </SelectField>
                 </div>
               </div>
 

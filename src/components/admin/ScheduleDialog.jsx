@@ -14,6 +14,7 @@ import {
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -77,17 +78,17 @@ export default function ScheduleDialog({ clinics, clinicians, defaultClinicId, t
         <form onSubmit={submit} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Clinic">
-              <select required className={inputClass} value={form.clinicId} onChange={set("clinicId")}>
+              <SelectField required className={inputClass} value={form.clinicId} onChange={set("clinicId")}>
                 <option value="">Choose…</option>
                 {clinics.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="Clinician">
-              <select
+              <SelectField
                 required
                 className={inputClass}
                 value={form.clinicianId}
@@ -99,19 +100,19 @@ export default function ScheduleDialog({ clinics, clinicians, defaultClinicId, t
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Day">
-              <select className={inputClass} value={form.weekday} onChange={set("weekday")}>
+              <SelectField className={inputClass} value={form.weekday} onChange={set("weekday")}>
                 {WEEKDAYS.map((label, index) => (
                   <option key={label} value={index}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="From">
               <input type="time" required className={inputClass} value={form.startTime} onChange={set("startTime")} />

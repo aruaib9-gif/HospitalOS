@@ -6,6 +6,7 @@ import { saveWorkforceSetting } from "@/lib/hospital/workforceSettings";
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 export default function FatiguePanel({ setting }) {
   const queryClient = useQueryClient();
@@ -54,10 +55,10 @@ export default function FatiguePanel({ setting }) {
     <div className="space-y-3 p-4">
       <div className="grid gap-2 sm:grid-cols-2">
         <Field label="Expired or unverified licence" hint="Block stops clinical signing and rostering. Warn allows a medical-director override.">
-          <select className={inputClass} value={form.licenceEnforcement} onChange={(e) => set("licenceEnforcement", e.target.value)}>
+          <SelectField className={inputClass} value={form.licenceEnforcement} onChange={(e) => set("licenceEnforcement", e.target.value)}>
             <option value="block">Block (recommended)</option>
             <option value="warn">Warn and allow override</option>
-          </select>
+          </SelectField>
         </Field>
         <Field label="Renewal grace (days)" hint="Only with renewal proof uploaded and verified.">
           <input type="number" className={inputClass} min={0} max={90} value={form.licenceGraceDays} onChange={(e) => set("licenceGraceDays", e.target.value)} />

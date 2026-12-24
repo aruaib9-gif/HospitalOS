@@ -8,6 +8,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import StatusPill from "@/components/ui-kit/StatusPill";
+import SelectField from "@/components/ui/select-field";
 
 export default function ClockPanel({ schedule }) {
   const queryClient = useQueryClient();
@@ -57,12 +58,12 @@ export default function ClockPanel({ schedule }) {
 
       <div className="grid gap-2 sm:grid-cols-2">
         <Field label="Ward">
-          <select className={inputClass} value={unitId || todayShift?.unit_id || ""} onChange={(e) => setUnitId(e.target.value)}>
+          <SelectField className={inputClass} value={unitId || todayShift?.unit_id || ""} onChange={(e) => setUnitId(e.target.value)}>
             <option value="">Choose the ward…</option>
             {(schedule?.units || []).map((u) => (
               <option key={u.id} value={u.id}>{u.name}</option>
             ))}
-          </select>
+          </SelectField>
         </Field>
         {!clockedIn && (
           <Field label="Ward code" hint="Printed on the ward poster — it proves you are on the ward.">

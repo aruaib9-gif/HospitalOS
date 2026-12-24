@@ -3,6 +3,7 @@ import Panel from "@/components/ui-kit/Panel";
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 const PERIODS = [1, 3, 6, 12];
 const money = (kobo) => `₦${((kobo || 0) / 100).toLocaleString("en-NG")}`;
@@ -33,7 +34,7 @@ export default function PayPanel({ data, onPay, busy, error }) {
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Period">
-            <select
+            <SelectField
               className={inputClass}
               value={months}
               onChange={(event) => setMonths(event.target.value)}
@@ -43,7 +44,7 @@ export default function PayPanel({ data, onPay, busy, error }) {
                   {m} month{m === 1 ? "" : "s"}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </Field>
           <Field label="Due today" hint={`Includes ${vatPercent}% VAT`}>
             <p className="pt-2 font-heading text-[15px] font-semibold tnum">{money(base + vat)}</p>

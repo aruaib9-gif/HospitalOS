@@ -14,6 +14,7 @@ import {
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 const CATEGORIES = [
   { value: "consultation", label: "Consultation" },
@@ -93,13 +94,13 @@ export default function TariffDialog({ item, trigger }) {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Category">
-              <select className={inputClass} value={form.category} onChange={set("category")}>
+              <SelectField className={inputClass} value={form.category} onChange={set("category")}>
                 {CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="Price (NGN)">
               <input

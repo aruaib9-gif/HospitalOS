@@ -14,6 +14,7 @@ import ErrorNote from "@/components/ui-kit/ErrorNote";
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ImagingNav from "@/components/imaging/ImagingNav";
+import SelectField from "@/components/ui/select-field";
 
 
 function ReconcilePage() {
@@ -73,7 +74,7 @@ function ReconcilePage() {
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
                   <Field label="Attach to order" className="min-w-[220px] flex-1">
-                    <select
+                    <SelectField
                       className={inputClass}
                       value={choice[study.id] || ""}
                       onChange={(e) => setChoice((prev) => ({ ...prev, [study.id]: e.target.value }))}
@@ -85,7 +86,7 @@ function ReconcilePage() {
                           {order.accession_number || order.order_number}
                         </option>
                       ))}
-                    </select>
+                    </SelectField>
                   </Field>
                   <Button
                     size="sm"

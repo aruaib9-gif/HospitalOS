@@ -14,6 +14,7 @@ import Field, { inputClass } from "@/components/ui-kit/Field";
 import StatusPill from "@/components/ui-kit/StatusPill";
 import { useOrg } from "@/lib/hospital/queries";
 import { saveDepartment } from "@/lib/hospital/org";
+import SelectField from "@/components/ui/select-field";
 
 
 const EMPTY = { id: "", name: "", code: "", branch_id: "", kind: "clinical", status: "active" };
@@ -65,24 +66,24 @@ function DepartmentsPage() {
                 <input className={inputClass} value={form.code} onChange={set("code")} required minLength={2} maxLength={12} />
               </Field>
               <Field label="Kind">
-                <select className={inputClass} value={form.kind} onChange={set("kind")}>
+                <SelectField className={inputClass} value={form.kind} onChange={set("kind")}>
                   {KINDS.map((kind) => (
                     <option key={kind} value={kind}>
                       {kind}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </Field>
             </div>
             <Field label="Branch">
-              <select className={inputClass} value={form.branch_id} onChange={set("branch_id")}>
+              <SelectField className={inputClass} value={form.branch_id} onChange={set("branch_id")}>
                 <option value="">All branches</option>
                 {branches.map((branch) => (
                   <option key={branch.id} value={branch.id}>
                     {branch.name}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <div className="flex items-center gap-2 pt-1">
               <Button type="submit" disabled={busy}>

@@ -19,6 +19,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import PatientPicker from "@/components/patient/PatientPicker";
+import SelectField from "@/components/ui/select-field";
 
 export default function NewInvoiceDialog({ trigger }) {
   const [open, setOpen] = useState(false);
@@ -134,14 +135,14 @@ export default function NewInvoiceDialog({ trigger }) {
               Line items
             </p>
             <div className="flex gap-2">
-              <select className={inputClass} value={pick} onChange={(e) => setPick(e.target.value)}>
+              <SelectField className={inputClass} value={pick} onChange={(e) => setPick(e.target.value)}>
                 <option value="">Choose a price-list item…</option>
                 {items.map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.name} — {formatMoney(i.price_kobo)}
                   </option>
                 ))}
-              </select>
+              </SelectField>
               <Button variant="outline" onClick={addLine} disabled={!pick}>
                 <Plus className="h-3.5 w-3.5" strokeWidth={2} />
                 Add

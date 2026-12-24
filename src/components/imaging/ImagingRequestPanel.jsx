@@ -10,6 +10,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import StatusPill from "@/components/ui-kit/StatusPill";
+import SelectField from "@/components/ui/select-field";
 
 const STATUS_TONE = {
   requested: "warning",
@@ -170,19 +171,19 @@ export default function ImagingRequestPanel({ encounterId, patient, orders = [] 
           <>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Side">
-                <select className={inputClass} value={laterality} onChange={(e) => setLaterality(e.target.value)}>
+                <SelectField className={inputClass} value={laterality} onChange={(e) => setLaterality(e.target.value)}>
                   <option value="none">Not applicable</option>
                   <option value="left">Left</option>
                   <option value="right">Right</option>
                   <option value="bilateral">Bilateral</option>
-                </select>
+                </SelectField>
               </Field>
               <Field label="Urgency">
-                <select className={inputClass} value={urgency} onChange={(e) => setUrgency(e.target.value)}>
+                <SelectField className={inputClass} value={urgency} onChange={(e) => setUrgency(e.target.value)}>
                   <option value="routine">Routine</option>
                   <option value="urgent">Urgent</option>
                   <option value="stat">STAT</option>
-                </select>
+                </SelectField>
               </Field>
             </div>
 
@@ -191,12 +192,12 @@ export default function ImagingRequestPanel({ encounterId, patient, orders = [] 
                 label="Pregnancy status"
                 hint="Required for a woman of child-bearing age. 'Possibly pregnant' holds the study for a radiologist."
               >
-                <select className={inputClass} value={pregnancy} onChange={(e) => setPregnancy(e.target.value)}>
+                <SelectField className={inputClass} value={pregnancy} onChange={(e) => setPregnancy(e.target.value)}>
                   <option value="not_applicable">Not answered</option>
                   <option value="not_pregnant">Not pregnant</option>
                   <option value="possibly_pregnant">Possibly pregnant</option>
                   <option value="pregnant">Pregnant</option>
-                </select>
+                </SelectField>
               </Field>
             )}
 

@@ -15,6 +15,7 @@ import {
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 export default function StartEncounterDialog({ patientId, trigger }) {
   const [open, setOpen] = useState(false);
@@ -59,19 +60,19 @@ export default function StartEncounterDialog({ patientId, trigger }) {
         >
           <div className="grid grid-cols-2 gap-3">
             <Field label="Encounter type">
-              <select className={inputClass} value={type} onChange={(e) => setType(e.target.value)}>
+              <SelectField className={inputClass} value={type} onChange={(e) => setType(e.target.value)}>
                 <option value="opd">Outpatient</option>
                 <option value="follow_up">Follow-up</option>
                 <option value="emergency">Emergency</option>
                 <option value="anc">Antenatal</option>
-              </select>
+              </SelectField>
             </Field>
             <Field label="Triage">
-              <select className={inputClass} value={triage} onChange={(e) => setTriage(e.target.value)}>
+              <SelectField className={inputClass} value={triage} onChange={(e) => setTriage(e.target.value)}>
                 <option value="routine">Routine</option>
                 <option value="urgent">Urgent</option>
                 <option value="emergency">Emergency</option>
-              </select>
+              </SelectField>
             </Field>
           </div>
           <Field label="Presenting complaint">

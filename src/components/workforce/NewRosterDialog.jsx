@@ -8,6 +8,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 const nextMonday = () => {
   const now = new Date();
@@ -47,11 +48,11 @@ export default function NewRosterDialog({ units, onClose }) {
         </DialogHeader>
         <div className="space-y-3">
           <Field label="Unit">
-            <select className={inputClass} value={form.unitId} onChange={(e) => set("unitId", e.target.value)}>
+            <SelectField className={inputClass} value={form.unitId} onChange={(e) => set("unitId", e.target.value)}>
               {units.map((u) => (
                 <option key={u.id} value={u.id}>{u.name}</option>
               ))}
-            </select>
+            </SelectField>
           </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label="From">

@@ -7,6 +7,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 export default function LicenceDialog({
   staffId,
@@ -66,11 +67,11 @@ export default function LicenceDialog({
               label="Regulator"
               hint={bodies.length ? undefined : "No professional body is set up for this facility yet."}
             >
-              <select className={inputClass} value={form.bodyCode} onChange={(e) => set("bodyCode", e.target.value)}>
+              <SelectField className={inputClass} value={form.bodyCode} onChange={(e) => set("bodyCode", e.target.value)}>
                 {bodies.map((b) => (
                   <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="Licence number">
               <input className={inputClass} value={form.licenceNumber} onChange={(e) => set("licenceNumber", e.target.value)} maxLength={60} />

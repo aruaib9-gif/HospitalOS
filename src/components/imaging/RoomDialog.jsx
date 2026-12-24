@@ -8,6 +8,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 export default function RoomDialog({ room, branches = [], onClose }) {
   const queryClient = useQueryClient();
@@ -56,11 +57,11 @@ export default function RoomDialog({ room, branches = [], onClose }) {
           </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Modality">
-              <select className={inputClass} value={form.modality} onChange={(e) => set("modality", e.target.value)}>
+              <SelectField className={inputClass} value={form.modality} onChange={(e) => set("modality", e.target.value)}>
                 {Object.keys(MODALITY_META).map((key) => (
                   <option key={key} value={key}>{MODALITY_META[key].label}</option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="DICOM AE title">
               <input className={inputClass} value={form.aeTitle} onChange={(e) => set("aeTitle", e.target.value)} maxLength={16} />
@@ -68,24 +69,24 @@ export default function RoomDialog({ room, branches = [], onClose }) {
           </div>
           {branches.length > 0 && (
             <Field label="Branch">
-              <select className={inputClass} value={form.branchId} onChange={(e) => set("branchId", e.target.value)}>
+              <SelectField className={inputClass} value={form.branchId} onChange={(e) => set("branchId", e.target.value)}>
                 <option value="">All branches</option>
                 {branches.map((branch) => (
                   <option key={branch.id} value={branch.id}>{branch.name}</option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
           )}
           <Field label="Location">
             <input className={inputClass} value={form.location} onChange={(e) => set("location", e.target.value)} maxLength={80} />
           </Field>
           <Field label="PACS connection" hint="Orthanc or DICOMweb: the bridge posts studies back to this app.">
-            <select className={inputClass} value={form.pacsMode} onChange={(e) => set("pacsMode", e.target.value)}>
+            <SelectField className={inputClass} value={form.pacsMode} onChange={(e) => set("pacsMode", e.target.value)}>
               <option value="none">Not connected</option>
               <option value="orthanc">Orthanc</option>
               <option value="dicomweb">DICOMweb (STOW-RS)</option>
               <option value="external_pacs">The facility's existing PACS</option>
-            </select>
+            </SelectField>
           </Field>
           <label className="flex items-center gap-2 text-[12px]">
             <input type="checkbox" checked={form.isActive} onChange={(e) => set("isActive", e.target.checked)} />

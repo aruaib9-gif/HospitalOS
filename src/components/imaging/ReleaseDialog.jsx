@@ -7,6 +7,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 export default function ReleaseDialog({ order, onClose }) {
   const queryClient = useQueryClient();
@@ -54,10 +55,10 @@ export default function ReleaseDialog({ order, onClose }) {
             {order?.patient_name} · accession {order?.accession_number || order?.order_number}
           </p>
           <Field label="Recipient">
-            <select className={inputClass} value={form.recipientType} onChange={(e) => set("recipientType", e.target.value)}>
+            <SelectField className={inputClass} value={form.recipientType} onChange={(e) => set("recipientType", e.target.value)}>
               <option value="patient">The patient</option>
               <option value="external_provider">Another provider</option>
-            </select>
+            </SelectField>
           </Field>
           <Field label="Name on the identification">
             <input className={inputClass} value={form.recipientName} onChange={(e) => set("recipientName", e.target.value)} maxLength={120} />
@@ -68,11 +69,11 @@ export default function ReleaseDialog({ order, onClose }) {
             </Field>
           )}
           <Field label="Method">
-            <select className={inputClass} value={form.method} onChange={(e) => set("method", e.target.value)}>
+            <SelectField className={inputClass} value={form.method} onChange={(e) => set("method", e.target.value)}>
               <option value="secure_link">Time-limited secure link</option>
               <option value="cd">CD</option>
               <option value="usb">USB</option>
-            </select>
+            </SelectField>
           </Field>
           <label className="flex items-start gap-2 rounded-lg border border-border px-3 py-2.5">
             <input type="checkbox" className="mt-0.5" checked={form.identityChecked} onChange={(e) => set("identityChecked", e.target.checked)} />

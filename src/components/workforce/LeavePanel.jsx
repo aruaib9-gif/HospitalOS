@@ -7,6 +7,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import StatusPill from "@/components/ui-kit/StatusPill";
+import SelectField from "@/components/ui/select-field";
 
 const TONE = { requested: "warning", approved: "success", declined: "danger", cancelled: "neutral" };
 
@@ -50,14 +51,14 @@ export default function LeavePanel({ rows = [], canApprove, myStaffId }) {
         <p className="font-heading text-[12.5px] font-semibold">Request leave</p>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Type">
-            <select className={inputClass} value={form.leaveType} onChange={(e) => set("leaveType", e.target.value)}>
+            <SelectField className={inputClass} value={form.leaveType} onChange={(e) => set("leaveType", e.target.value)}>
               <option value="annual">Annual</option>
               <option value="sick">Sick</option>
               <option value="maternity">Maternity</option>
               <option value="study">Study</option>
               <option value="compassionate">Compassionate</option>
               <option value="other">Other</option>
-            </select>
+            </SelectField>
           </Field>
           <Field label="From">
             <input type="date" className={inputClass} value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />

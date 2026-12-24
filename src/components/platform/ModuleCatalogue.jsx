@@ -18,6 +18,7 @@ import StatusPill from "@/components/ui-kit/StatusPill";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { saveModule } from "@/lib/hospital/subscription";
 import { useModules } from "@/lib/hospital/queries";
+import SelectField from "@/components/ui/select-field";
 
 const CATEGORIES = ["clinical", "diagnostic", "finance", "privacy", "administration"];
 
@@ -170,7 +171,7 @@ export default function ModuleCatalogue() {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Category">
-                <select
+                <SelectField
                   className={inputClass}
                   value={form.category}
                   onChange={(event) => setForm((prev) => ({ ...prev, category: event.target.value }))}
@@ -180,17 +181,17 @@ export default function ModuleCatalogue() {
                       {c}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </Field>
               <Field label="Status">
-                <select
+                <SelectField
                   className={inputClass}
                   value={form.status}
                   onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))}
                 >
                   <option value="active">active</option>
                   <option value="retired">retired</option>
-                </select>
+                </SelectField>
               </Field>
             </div>
 

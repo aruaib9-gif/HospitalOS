@@ -18,6 +18,7 @@ import { MODULES } from "@/lib/hospital/entitlement";
 import { validateSelection } from "@/lib/hospital/modules";
 import { assignPlan, setSubscriptionStatus } from "@/lib/hospital/subscription";
 import { usePlans } from "@/lib/hospital/queries";
+import SelectField from "@/components/ui/select-field";
 
 const PERIODS = [1, 3, 6, 12];
 const money = (kobo) => `₦${((kobo || 0) / 100).toLocaleString("en-NG")}`;
@@ -119,7 +120,7 @@ export default function AssignPlanDialog({ tenant, open, onOpenChange }) {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Plan">
-              <select
+              <SelectField
                 className={inputClass}
                 value={form.planKey}
                 onChange={(event) =>
@@ -131,10 +132,10 @@ export default function AssignPlanDialog({ tenant, open, onOpenChange }) {
                     {plan.name}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="Billing period">
-              <select
+              <SelectField
                 className={inputClass}
                 value={form.months}
                 onChange={(event) => setForm((prev) => ({ ...prev, months: event.target.value }))}
@@ -144,7 +145,7 @@ export default function AssignPlanDialog({ tenant, open, onOpenChange }) {
                     {months} month{months === 1 ? "" : "s"}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
           </div>
 

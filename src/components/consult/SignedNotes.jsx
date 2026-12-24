@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 function NoteBody({ note }) {
   const fields = note.template_snapshot?.sections || [];
@@ -233,7 +234,7 @@ export default function SignedNotes({ data, encounterId }) {
             {(amendTarget?.template_snapshot?.sections || []).map((field) => (
               <Field key={field.key} label={field.label}>
                 {field.kind === "select" ? (
-                  <select
+                  <SelectField
                     className={inputClass}
                     value={draftSections[field.key] || ""}
                     onChange={(event) =>
@@ -246,7 +247,7 @@ export default function SignedNotes({ data, encounterId }) {
                         {option}
                       </option>
                     ))}
-                  </select>
+                  </SelectField>
                 ) : (
                   <textarea
                     rows={field.rows || 2}

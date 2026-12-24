@@ -14,6 +14,7 @@ import {
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 export default function ReceiveStockDialog({ open, onOpenChange, products = [], stores = [] }) {
   const [form, setForm] = useState({
@@ -72,18 +73,18 @@ export default function ReceiveStockDialog({ open, onOpenChange, products = [], 
           }}
         >
           <Field label="Product">
-            <select className={inputClass} value={form.productId} onChange={set("productId")}>
+            <SelectField className={inputClass} value={form.productId} onChange={set("productId")}>
               <option value="">Select a product</option>
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.generic_name} · {p.brand_name}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </Field>
 
           <Field label="Store">
-            <select
+            <SelectField
               className={inputClass}
               value={form.storeId || stores[0]?.id || ""}
               onChange={set("storeId")}
@@ -91,7 +92,7 @@ export default function ReceiveStockDialog({ open, onOpenChange, products = [], 
               {stores.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
-            </select>
+            </SelectField>
           </Field>
 
           <div className="grid grid-cols-2 gap-3">

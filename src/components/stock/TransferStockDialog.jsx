@@ -14,6 +14,7 @@ import {
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 export default function TransferStockDialog({ open, onOpenChange, batch, stores = [] }) {
   const [form, setForm] = useState({ toStoreId: "", quantity: "", reason: "" });
@@ -64,12 +65,12 @@ export default function TransferStockDialog({ open, onOpenChange, batch, stores 
           }}
         >
           <Field label="To store">
-            <select className={inputClass} value={form.toStoreId} onChange={set("toStoreId")}>
+            <SelectField className={inputClass} value={form.toStoreId} onChange={set("toStoreId")}>
               <option value="">Select a store</option>
               {destinations.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
-            </select>
+            </SelectField>
           </Field>
 
           <Field label="Quantity">

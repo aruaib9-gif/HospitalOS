@@ -5,6 +5,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import StatusPill from "@/components/ui-kit/StatusPill";
 import { formatDateTime } from "@/lib/hospital/format";
+import SelectField from "@/components/ui/select-field";
 
 const METHODS = [
   { id: "in_person", label: "Staff ID card, in person" },
@@ -73,7 +74,7 @@ function RecoveryRow({ request, busy, onVerify, onApprove, onDecline }) {
       {request.status === "awaiting_verification" && (
         <div className="flex flex-wrap items-end gap-2">
           <Field label="How you checked identity" htmlFor={`method-${request.id}`}>
-            <select
+            <SelectField
               id={`method-${request.id}`}
               className={inputClass}
               value={method}
@@ -84,7 +85,7 @@ function RecoveryRow({ request, busy, onVerify, onApprove, onDecline }) {
                   {m.label}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </Field>
           <Field label="Note" htmlFor={`note-${request.id}`} className="min-w-[220px] flex-1">
             <input

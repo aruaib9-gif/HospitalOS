@@ -14,6 +14,7 @@ import Field, { inputClass } from "@/components/ui-kit/Field";
 import StaffRow from "@/components/admin/StaffRow";
 import { useTeam } from "@/lib/hospital/queries";
 import { inviteStaff } from "@/lib/hospital/team";
+import SelectField from "@/components/ui/select-field";
 
 
 const EMPTY = {
@@ -78,34 +79,34 @@ function StaffPage() {
                 <input className={inputClass} value={form.phone} onChange={set("phone")} />
               </Field>
               <Field label="Role">
-                <select className={inputClass} value={form.role_key} onChange={set("role_key")}>
+                <SelectField className={inputClass} value={form.role_key} onChange={set("role_key")}>
                   {roles.map((role) => (
                     <option key={role.key} value={role.key}>
                       {role.name}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </Field>
             </div>
             <Field label="Branch">
-              <select className={inputClass} value={form.branch_id} onChange={set("branch_id")}>
+              <SelectField className={inputClass} value={form.branch_id} onChange={set("branch_id")}>
                 <option value="">All branches (group level)</option>
                 {branches.map((branch) => (
                   <option key={branch.id} value={branch.id}>
                     {branch.name}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <Field label="Department">
-              <select className={inputClass} value={form.department_id} onChange={set("department_id")}>
+              <SelectField className={inputClass} value={form.department_id} onChange={set("department_id")}>
                 <option value="">Unassigned</option>
                 {departments.map((dept) => (
                   <option key={dept.id} value={dept.id}>
                     {dept.name}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Professional body">

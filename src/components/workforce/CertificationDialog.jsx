@@ -7,6 +7,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 export default function CertificationDialog({ staffId, certification, library = [], onClose }) {
   const queryClient = useQueryClient();
@@ -50,7 +51,7 @@ export default function CertificationDialog({ staffId, certification, library = 
         </DialogHeader>
         <div className="space-y-3">
           <Field label="Certification">
-            <select
+            <SelectField
               className={inputClass}
               value={form.code}
               onChange={(e) => {
@@ -63,7 +64,7 @@ export default function CertificationDialog({ staffId, certification, library = 
                 <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
               ))}
               <option value="OTHER">Other</option>
-            </select>
+            </SelectField>
           </Field>
           {form.code === "OTHER" && (
             <div className="grid grid-cols-[100px_1fr] gap-2">

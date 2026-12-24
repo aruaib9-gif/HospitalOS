@@ -15,6 +15,7 @@ import {
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
+import SelectField from "@/components/ui/select-field";
 
 export default function PaymentDialog({ invoice, depositKobo = 0, trigger }) {
   const balance = Math.max(0, Number(invoice.total_kobo) - Number(invoice.paid_kobo));
@@ -90,13 +91,13 @@ export default function PaymentDialog({ invoice, depositKobo = 0, trigger }) {
               />
             </Field>
             <Field label="Received as">
-              <select className={inputClass} value={form.funding} onChange={set("funding")}>
+              <SelectField className={inputClass} value={form.funding} onChange={set("funding")}>
                 <option value="cash">Cash</option>
                 <option value="pos">POS / card</option>
                 <option value="transfer">Bank transfer</option>
                 <option value="hmo">HMO authorisation</option>
                 {depositKobo > 0 && <option value="deposit">Deposit on account</option>}
-              </select>
+              </SelectField>
             </Field>
           </div>
           <Field label="Reference" hint="Teller, POS terminal or HMO authorisation code.">

@@ -7,6 +7,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SelectField from "@/components/ui/select-field";
 
 export default function ApproveDialog({ order, onClose }) {
   const queryClient = useQueryClient();
@@ -49,10 +50,10 @@ export default function ApproveDialog({ order, onClose }) {
             {order?.contrast ? " · with contrast" : ""}
           </p>
           <Field label="Decision">
-            <select className={inputClass} value={decision} onChange={(e) => setDecision(e.target.value)}>
+            <SelectField className={inputClass} value={decision} onChange={(e) => setDecision(e.target.value)}>
               <option value="approved">Approve — the study may proceed</option>
               <option value="declined">Decline — do not perform</option>
-            </select>
+            </SelectField>
           </Field>
           <Field label="Clinical reason" hint="Recorded on the order and in the audit trail.">
             <textarea className={inputClass} rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={400} />
