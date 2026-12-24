@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAction } from "@/lib/rpc";
-import { useAuth } from "@/lib/AuthContext";
-import { endSession, heartbeat, startSession } from "@/lib/hospital/session";
+import { WORKSPACE_SESSION_KEY, useAuth } from "@/lib/AuthContext";
+import { heartbeat, startSession } from "@/lib/hospital/session";
 import LockScreen from "@/components/shell/LockScreen";
 
-const SESSION_KEY = "hos.session";
+const SESSION_KEY = WORKSPACE_SESSION_KEY;
+const ENDED_URL = "/login?reason=ended";
 const HEARTBEAT_MS = 45_000;
 const ACTIVITY_EVENTS = ["mousedown", "keydown", "touchstart", "scroll"];
 
@@ -16,7 +17,6 @@ export default function SessionGuard({ workspace, children }) {
   const { logout } = useAuth();
   const start = useAction(startSession);
   const beat = useAction(heartbeat);
-  const end = useAction(endSession);
 
   const [locked, setLocked] = useState(false);
   const lastActivity = useRef(Date.now());
@@ -39,12 +39,11 @@ export default function SessionGuard({ workspace, children }) {
       try {
         const sessionId = window.sessionStorage.getItem(SESSION_KEY) || undefined;
         const result = await beat({ data: { sessionId } });
-        if (result && result.active === false) {
-          window.sessionStorage.removeItem(SESSION_KEY);
-          logout();
-        }
-      } catch {
-        // A transient failure must not sign anyone out; the next tick retries.
+        if (result && result.active === false) logout({ to: ENDED_URL });
+      } catch (err) {
+        // The server no longer accepts this sign-in (signed out elsewhere, revoked, expired).
+        if (err?.status === 401) logout({ to: ENDED_URL });
+        // Anything else is transient and must not sign anyone out; the next tick retries.
       }
     };
     const timer = window.setInterval(tick, HEARTBEAT_MS);
@@ -83,16 +82,7 @@ export default function SessionGuard({ workspace, children }) {
     return () => window.removeEventListener("hos:lock", force);
   }, []);
 
-  const signOut = useCallback(async () => {
-    try {
-      const sessionId = window.sessionStorage.getItem(SESSION_KEY) || undefined;
-      await end({ data: { sessionId } });
-    } catch {
-      // Signing out locally still works.
-    }
-    window.sessionStorage.removeItem(SESSION_KEY);
-    logout();
-  }, [end, logout]);
+  const signOut = useCallback(() => logout(), [logout]);
 
   const unlock = useCallback(() => {
     lastActivity.current = Date.now();
@@ -101,16 +91,17 @@ export default function SessionGuard({ workspace, children }) {
 
   // A locked-out person may not remember the password: end the session and send
   // them to the password reset page.
-  const forgot = useCallback(async () => {
-    try {
-      const sessionId = window.sessionStorage.getItem(SESSION_KEY) || undefined;
-      await end({ data: { sessionId } });
-    } catch {
-      // The reset flow still works without ending the session cleanly.
-    }
-    window.sessionStorage.removeItem(SESSION_KEY);
-    logout("/forgot-password");
-  }, [end, logout]);
+  const forgot = useCallback(() => logout({ to: "/forgot-password" }), [logout]);
+
+  // Back/forward can restore this page from the browser's memory after a sign-out; reload it so
+  // the server decides again whether anyone is signed in.
+  useEffect(() => {
+    const onShow = (event) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   return (
     <>

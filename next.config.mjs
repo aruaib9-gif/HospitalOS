@@ -9,6 +9,10 @@ const nextConfig = {
   ...(process.env.VERCEL ? {} : { output: "standalone" }),
   // The MongoDB driver, bcrypt and nodemailer stay as Node dependencies of the server bundle.
   serverExternalPackages: ["mongodb", "bcryptjs", "nodemailer"],
+  // Landing-page photography (Unsplash licence), resized and cached by next/image.
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com", pathname: "/**" }],
+  },
   async headers() {
     const security = [
       { key: "X-Frame-Options", value: "DENY" },

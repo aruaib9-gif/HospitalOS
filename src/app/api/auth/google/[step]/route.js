@@ -16,6 +16,8 @@ import { clientIp, rateLimit } from "@/server/security";
 
 export const dynamic = "force-dynamic";
 
+const HOME = "/dashboard";
+
 const OAUTH_COOKIE = "hos_oauth";
 const cookieOptions = {
   httpOnly: true,
@@ -27,9 +29,9 @@ const cookieOptions = {
 
 // Same-origin path only (no "//host" or backslash tricks); auth pages are never a destination.
 function safePath(raw) {
-  const value = String(raw || "/");
-  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/";
-  if (/^\/(login|register|forgot-password|reset-password)(\/|\?|$)/.test(value)) return "/";
+  const value = String(raw || HOME);
+  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return HOME;
+  if (value === "/" || /^\/(login|register|forgot-password|reset-password)(\/|\?|$)/.test(value)) return HOME;
   return value.slice(0, 500);
 }
 

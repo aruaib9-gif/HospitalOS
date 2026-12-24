@@ -1,6 +1,7 @@
 import "server-only";
 import { defineAction, requireUser } from "@/server/action";
 import { sendEmail } from "@/server/mail";
+import { getSessionClaims } from "@/server/auth/session";
 import { z } from "zod";
 import {
   LOCK_ATTEMPTS,
@@ -36,7 +37,10 @@ export const startSession = defineAction({ method: "POST" })
     // policy change never silently extends a session already in use.
     const absoluteHours = Number(tenant?.absolute_session_hours) || 12;
 
+    const claims = await getSessionClaims();
     const session = await db.Session.create({
+      // The sign-in this workspace session rides on: revoking the row revokes the cookie too.
+      auth_session_id: claims?.sid || "",
       tenant_id: staff.tenant_id,
       user_id: context.user.id,
       staff_id: staff.id,

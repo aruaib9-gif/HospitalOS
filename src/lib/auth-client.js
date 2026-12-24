@@ -37,8 +37,8 @@ export const authApi = {
 };
 
 // Full-page redirect into Google sign-in, coming back to `returnTo`.
-export function signInWithGoogle(returnTo = "/") {
-  const search = returnTo && returnTo !== "/" ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
+export function signInWithGoogle(returnTo = "/dashboard") {
+  const search = returnTo && returnTo !== "/dashboard" ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
   window.location.href = `/api/auth/google/start${search}`;
 }
 

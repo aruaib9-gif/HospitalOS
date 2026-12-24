@@ -16,6 +16,7 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [mfaChallenge, setMfaChallenge] = useState(null);
   // An account whose email was never confirmed gets a fresh code instead of a session.
@@ -29,6 +30,32 @@ export function LoginPage() {
     const params = new URLSearchParams(window.location.search);
     const failure = params.get("error");
     if (failure) setError(GOOGLE_ERRORS[failure] || GOOGLE_ERRORS.google_failed);
+    if (params.get("reason") === "ended") {
+      setNotice("Your session has ended. Sign in again to continue.");
+    } else if (params.get("signedOut") === "1") {
+      setNotice("You've been signed out.");
+      // Signed out while the server was unreachable: finish ending the session on the server as
+      // soon as the connection is back, so the cookie left in this browser stops working.
+      if (params.get("offline") === "1") {
+        setNotice("You're signed out on this computer. Finishing sign-out on the server…");
+        const finishSignOut = () =>
+          fetch("/api/auth/logout", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "content-type": "application/json" },
+            body: "{}",
+          })
+            .then((res) => {
+              if (!res.ok) throw new Error(String(res.status));
+              setNotice("You've been signed out.");
+              window.removeEventListener("online", finishSignOut);
+              window.history.replaceState(null, "", "/login?signedOut=1");
+            })
+            .catch(() => {});
+        finishSignOut();
+        window.addEventListener("online", finishSignOut);
+      }
+    }
     if (params.get("mfa") === "1") {
       authApi
         .mfaChallenge()
@@ -106,6 +133,11 @@ export function LoginPage() {
           <GoogleButton returnTo={safeReturnTo()} />
           <OrDivider />
         </>
+      )}
+      {notice && !error && (
+        <div role="status" className="mb-4 rounded-lg bg-primary/10 p-3 text-sm text-primary">
+          {notice}
+        </div>
       )}
       <AuthError>{error}</AuthError>
       <form onSubmit={submit} className="space-y-4">

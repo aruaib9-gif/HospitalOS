@@ -28,10 +28,10 @@
     --info: 218 70% 42%;
     --critical: 5 76% 40%;
     --radius: 0.75rem;
-    --font-heading: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
-    --font-body: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
-    --font-display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
-    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-heading: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+    --font-body: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+    --font-display: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+    --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
     --sidebar-background: 172 22% 10%;
     --sidebar-foreground: 150 14% 88%;
     --sidebar-primary: 168 60% 45%;
@@ -88,7 +88,10 @@
 
   body {
     @apply bg-background text-foreground font-body antialiased;
-    font-feature-settings: "ss01" on, "cv05" on;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
   }
 
   ::selection {
@@ -132,4 +135,143 @@
       linear-gradient(to bottom, hsl(var(--border) / 0.5) 1px, transparent 1px);
     background-size: 28px 28px;
   }
+}
+/* Landing page (src/app/page.jsx). Motion is driven by LandingEffects.jsx. */
+@layer components {
+  .landing-btn-primary {
+    @apply relative isolate inline-flex h-11 items-center gap-2 overflow-hidden rounded-full bg-[#3bbf9f] px-5 text-sm font-semibold text-[#062019] shadow-[0_10px_30px_-10px_rgba(59,191,159,0.8)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#5fd4b6] hover:shadow-[0_18px_40px_-12px_rgba(59,191,159,0.9)];
+  }
+  .landing-btn-ghost {
+    @apply relative isolate inline-flex h-11 items-center gap-2 overflow-hidden rounded-full border border-white/25 px-5 text-sm font-semibold text-white transition-all duration-300 hover:-translate-y-0.5 hover:border-white/50 hover:bg-white/10;
+  }
+  .landing-btn-light {
+    @apply relative isolate inline-flex h-11 items-center justify-center gap-2 overflow-hidden rounded-full bg-white px-5 text-sm font-semibold text-[#0b2420] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#eafaf5];
+  }
+  /* Light sweep across buttons on hover */
+  .landing-btn-primary::after,
+  .landing-btn-ghost::after,
+  .landing-btn-light::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+    transform: translateX(-120%);
+    transition: transform 0.7s ease;
+  }
+  .landing-btn-primary:hover::after,
+  .landing-btn-ghost:hover::after,
+  .landing-btn-light:hover::after {
+    transform: translateX(120%);
+  }
+  .landing-btn-primary:hover .landing-arrow {
+    transform: translateX(4px);
+  }
+  .landing-arrow {
+    transition: transform 0.3s ease;
+  }
+
+  .landing-link {
+    background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+    transition: background-size 0.35s ease, color 0.2s ease;
+  }
+  .landing-link:hover {
+    color: #fff;
+    background-size: 100% 1px;
+  }
+
+  .landing-grid {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  }
+
+  /* Spotlight that follows the pointer (position set by LandingEffects) */
+  .landing-spot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    background: radial-gradient(320px circle at var(--sx, 50%) var(--sy, 50%), rgba(59, 191, 159, 0.14), transparent 70%);
+    pointer-events: none;
+  }
+  .landing-spot-dark::before {
+    background: radial-gradient(320px circle at var(--sx, 50%) var(--sy, 50%), rgba(127, 224, 201, 0.16), transparent 70%);
+  }
+  .landing-spot:hover::before {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Entrance on load */
+  .landing-rise { animation: landing-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .landing-word { display: inline-block; animation: landing-word 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .landing-word.landing-shimmer { animation: landing-word 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both, landing-shimmer 6s linear infinite; }
+  .landing-pop { animation: landing-pop 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .landing-card {
+    animation: landing-pop 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.2) var(--d, 0ms) both, landing-float 6s ease-in-out calc(var(--d, 0ms) + 0.8s) infinite;
+  }
+  .landing-progress { animation: landing-progress 4s ease-in-out infinite; }
+
+  /* Ambient motion */
+  .landing-float { animation: landing-float 6s ease-in-out infinite; }
+  .landing-kenburns { animation: landing-kenburns 18s ease-in-out infinite alternate; }
+  .landing-drift { animation: landing-drift 18s ease-in-out infinite alternate; }
+  .landing-drift-slow { animation: landing-drift 26s ease-in-out infinite alternate-reverse; }
+  .landing-grid-move { animation: landing-grid 30s linear infinite; }
+  .landing-ring { animation: landing-ring 2.6s ease-out infinite; }
+  .landing-scroll-cue span span { animation: landing-scroll 1.8s ease-in-out infinite; }
+  .landing-marquee-track { animation: landing-marquee 40s linear infinite; }
+  .landing-marquee:hover .landing-marquee-track { animation-play-state: paused; }
+  .landing-gradient { animation: landing-gradient 14s ease infinite; }
+
+  /* Scroll reveal: hidden only while scripting can reveal it again */
+  @media (scripting: enabled) {
+    [data-reveal]:not(.is-done) {
+      transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    [data-reveal]:not(.is-in) { opacity: 0; }
+    [data-reveal="up"]:not(.is-in) { transform: translateY(36px); }
+    [data-reveal="left"]:not(.is-in) { transform: translateX(-48px); }
+    [data-reveal="right"]:not(.is-in) { transform: translateX(48px); }
+    [data-reveal="zoom"]:not(.is-in) { transform: scale(0.92); }
+    [data-reveal="line"] { transform-origin: left; }
+    [data-reveal="line"]:not(.is-done) { transition-duration: 1.6s; }
+    [data-reveal="line"]:not(.is-in) { opacity: 1; transform: scaleX(0); }
+  }
+}
+
+.landing-marquee {
+  mask-image: linear-gradient(90deg, transparent, black 8%, black 92%, transparent);
+}
+.landing-gradient {
+  background: linear-gradient(120deg, hsl(172 76% 21%), #0e6b5c, #0b2420, #12806b, hsl(172 76% 21%));
+  background-size: 300% 300%;
+}
+.landing-shimmer {
+  background-size: 200% auto;
+}
+.landing-progress {
+  width: 66%;
+}
+
+@keyframes landing-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes landing-word { from { opacity: 0; transform: translateY(0.6em) rotate(3deg); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes landing-shimmer { to { background-position: 200% center; } }
+@keyframes landing-pop { from { opacity: 0; transform: translateY(30px) scale(0.92); } to { opacity: 1; transform: none; } }
+@keyframes landing-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes landing-kenburns { from { transform: scale(1); } to { transform: scale(1.12) translate(-1.5%, -1%); } }
+@keyframes landing-drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(60px, -40px) scale(1.15); } 100% { transform: translate(-30px, 50px) scale(0.95); } }
+@keyframes landing-grid { to { background-position: 56px 56px; } }
+@keyframes landing-ring { 0% { box-shadow: 0 0 0 0 rgba(59, 191, 159, 0.55); } 100% { box-shadow: 0 0 0 18px rgba(59, 191, 159, 0); } }
+@keyframes landing-scroll { 0% { opacity: 0; transform: translateY(0); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(12px); } }
+@keyframes landing-marquee { to { transform: translateX(calc(-50% - 0.5rem)); } }
+@keyframes landing-gradient { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes landing-progress { 0% { width: 18%; } 60% { width: 82%; } 100% { width: 18%; } }
+
+html:has(.landing) {
+  scroll-behavior: smooth;
 }

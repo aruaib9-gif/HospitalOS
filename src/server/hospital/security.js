@@ -8,6 +8,7 @@ import "server-only";
 import { defineAction, requireUser } from "@/server/action";
 import { sendEmail } from "@/server/mail";
 import { resetUserMfa } from "@/server/auth/users";
+import { revokeAuthSession } from "@/server/auth/session";
 import { z } from "zod";
 import {
   MFA_MANDATORY_ROLES,
@@ -60,13 +61,15 @@ async function revokeSessions(db, actor, { userId, keepSessionId, reason }) {
   const targets = open.filter((s) => s.id !== keepSessionId);
   const now = new Date().toISOString();
   await Promise.all(
-    targets.map((s) =>
+    targets.flatMap((s) => [
       db.Session.update(s.id, {
         status: "revoked",
         revoked_at: now,
         revoked_reason: reason,
       }),
-    ),
+      // The device's cookie stops working at once, not at its next heartbeat.
+      revokeAuthSession(s.auth_session_id, reason),
+    ]),
   );
   if (targets.length) {
     await writeAudit(db, actor, {
@@ -159,6 +162,7 @@ export const revokeMySession = defineAction({ method: "POST" })
       revoked_at: new Date().toISOString(),
       revoked_reason: "Signed out by the account holder",
     });
+    await revokeAuthSession(session.auth_session_id, "Signed out by the account holder");
     await writeAudit(db, actor, {
       action: "session_revoked",
       resourceType: "Session",

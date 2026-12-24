@@ -6,12 +6,14 @@ import {
   clearPendingMfaCookie,
   clearSession,
   createSession,
+  getSessionClaims,
   getSessionUser,
   issueMfaToken,
   publicUser,
   readPendingMfaToken,
   verifyToken,
 } from "@/server/auth/session";
+import { signOut } from "@/server/auth/signout";
 import { generateSecret, otpauthUrl, verifyTotp } from "@/server/auth/totp";
 import { consumeSmsCode, mfaMethods, mfaSummary, refreshMfaState, sendSmsCode, verifyMfaCode } from "@/server/auth/mfa";
 import { googleConfigured } from "@/server/auth/google";
@@ -157,8 +159,18 @@ const handlers = {
     return { user: publicUser(user) };
   },
 
-  async logout() {
+  // Ends this sign-in on the server (or, with `everywhere`, every sign-in of this account),
+  // closes the matching workspace sessions, records it in the audit trail and drops the cookies.
+  // Works without a valid session too, so a half-signed-out browser can always finish.
+  async logout(body) {
+    const data = parse(
+      z.object({ everywhere: z.boolean().optional(), sessionId: z.string().max(60).optional() }),
+      body,
+    );
+    const claims = await getSessionClaims();
+    if (claims) await signOut(claims, data);
     await clearSession();
+    await clearPendingMfaCookie();
     return { ok: true };
   },
 

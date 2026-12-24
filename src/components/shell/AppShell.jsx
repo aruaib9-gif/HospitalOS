@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import SignOutDialog from "@/components/shell/SignOutDialog";
 import {
   BadgeCheck,
   BarChart3,
@@ -36,7 +37,6 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/lib/AuthContext";
 import { useWorkspace } from "@/lib/hospital/queries";
 import { initials } from "@/lib/hospital/format";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -47,7 +47,7 @@ import SessionGuard from "@/components/shell/SessionGuard";
 import MfaRequired from "@/components/shell/MfaRequired";
 
 const FACILITY_NAV = [
-  { to: "/", label: "Outpatient board", icon: LayoutGrid, perm: "patient.read", module: "opd", exact: true },
+  { to: "/dashboard", label: "Outpatient board", icon: LayoutGrid, perm: "patient.read", module: "opd", exact: true },
   { to: "/reception", label: "Reception", icon: CalendarClock, perm: "appointment.book", module: "opd" },
   { to: "/triage", label: "Triage", icon: Stethoscope, perm: "triage.record", module: "opd" },
   { to: "/queue", label: "Doctor queue", icon: ListOrdered, perm: "queue.call", module: "opd" },
@@ -141,7 +141,7 @@ function Rail({ ws, items, pathname, mode, onModeChange, onSignOut, onLock, onNa
   return (
     <div className="flex h-full flex-col bg-sidebar">
       <div className="px-5 pb-6 pt-6">
-        <Link href={platform ? "/platform" : "/"} onClick={onNavigate} aria-label="HospitalOS home">
+        <Link href={platform ? "/platform" : "/dashboard"} onClick={onNavigate} aria-label="HospitalOS home">
           <BrandMark />
         </Link>
       </div>
@@ -225,7 +225,6 @@ function Rail({ ws, items, pathname, mode, onModeChange, onSignOut, onLock, onNa
 }
 
 export default function AppShell({ children }) {
-  const { logout } = useAuth();
   const { data: ws } = useWorkspace();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -243,7 +242,11 @@ export default function AppShell({ children }) {
   };
 
   const lock = () => window.dispatchEvent(new Event("hos:lock"));
-  const signOut = () => logout();
+  const [signingOut, setSigningOut] = useState(false);
+  const signOut = () => {
+    setOpen(false);
+    setSigningOut(true);
+  };
 
   const blocked = ws && ws.provisioned === false;
   // The one page a blocked session may still reach is the page that fixes it.
@@ -386,6 +389,7 @@ export default function AppShell({ children }) {
           )}
         </main>
       </div>
+      <SignOutDialog open={signingOut} onOpenChange={setSigningOut} />
     </SessionGuard>
   );
 }
