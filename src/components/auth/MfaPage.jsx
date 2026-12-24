@@ -1,0 +1,294 @@
+"use client";
+
+import Link from "next/link";
+import QRCode from "qrcode";
+import { CheckCircle2, Loader2, MessageSquare, ShieldCheck, Smartphone } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { AuthLayout } from "@/components/auth/AuthLayout";
+import { AuthError, CodeInput, SubmitButton } from "@/components/auth/parts";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { authApi } from "@/lib/auth-client";
+import { useAuth } from "@/lib/AuthContext";
+
+// /mfa: the signed-in account's second factors. Two methods, either or both:
+//   - an authenticator app (6-digit code that changes every 30 seconds)
+//   - text message to a mobile number
+// With at least one on, every sign-in (password or Google) asks for a code.
+export function MfaPage() {
+  const { user, isLoadingAuth, navigateToLogin } = useAuth();
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState(null);
+  // null | "totp-setup" | "sms-phone" | "sms-code" | "remove-totp" | "remove-sms"
+  const [step, setStep] = useState(null);
+  const [setup, setSetup] = useState(null);
+  const [qr, setQr] = useState("");
+  const [phone, setPhone] = useState("");
+  const [phoneHint, setPhoneHint] = useState("");
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => authApi.mfaStatus().then(setStatus).catch((err) => setError(err.message)), []);
+
+  useEffect(() => {
+    if (isLoadingAuth) return;
+    if (!user) {
+      navigateToLogin();
+      return;
+    }
+    load();
+  }, [isLoadingAuth, user, navigateToLogin, load]);
+
+  const reset = () => {
+    setStep(null);
+    setSetup(null);
+    setCode("");
+    setError("");
+  };
+
+  // Runs an async step with busy/error handling; `after` reloads status when the account changed.
+  async function run(fn, { after = false } = {}) {
+    setError("");
+    setBusy(true);
+    try {
+      await fn();
+      if (after) {
+        reset();
+        await Promise.all([load(), queryClient.invalidateQueries()]);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const startTotp = () =>
+    run(async () => {
+      const result = await authApi.mfaSetup();
+      setSetup(result);
+      setQr(await QRCode.toDataURL(result.otpauth_url, { margin: 1, width: 200 }));
+      setCode("");
+      setStep("totp-setup");
+    });
+
+  const sendPhoneCode = (e) => {
+    e?.preventDefault();
+    return run(async () => {
+      const result = await authApi.smsSetup(phone);
+      setPhoneHint(result.phone_hint);
+      setCode("");
+      setStep("sms-code");
+    });
+  };
+
+  const startRemoveSms = () =>
+    run(async () => {
+      const result = await authApi.smsProof();
+      setPhoneHint(result.phone_hint);
+      setCode("");
+      setStep("remove-sms");
+    });
+
+  const submit = (fn) => (e) => {
+    e.preventDefault();
+    return run(fn, { after: true });
+  };
+
+  const footer = (
+    <Link href="/security" className="font-medium text-primary hover:underline">
+      Back to my security
+    </Link>
+  );
+
+  const cancel = (
+    <button type="button" onClick={reset} className="block w-full text-center text-sm font-medium text-primary hover:underline">
+      Cancel
+    </button>
+  );
+
+  if (!status) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        {error ? <p className="text-sm text-destructive">{error}</p> : <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading" />}
+      </div>
+    );
+  }
+
+  if (step === "totp-setup" && setup) {
+    return (
+      <AuthLayout icon={Smartphone} title="Set up your authenticator" subtitle="Scan the code with Google Authenticator, Microsoft Authenticator or 1Password" footer={footer}>
+        <AuthError>{error}</AuthError>
+        <div className="flex flex-col items-center gap-3">
+          {qr && <img src={qr} alt="QR code for your authenticator app" width={200} height={200} className="rounded-lg border border-border" />}
+          <p className="text-center text-xs text-muted-foreground">Can&rsquo;t scan? Enter this key in the app:</p>
+          <code className="select-all break-all rounded-md bg-muted px-3 py-2 text-center font-mono text-sm tracking-wider">
+            {setup.secret.match(/.{1,4}/g).join(" ")}
+          </code>
+        </div>
+        <form onSubmit={submit(() => authApi.mfaEnable(code))} className="mt-6 space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="mfa-setup-code">Code from the app</Label>
+            <CodeInput id="mfa-setup-code" value={code} onChange={setCode} />
+          </div>
+          <SubmitButton busy={busy} busyLabel="Checking..." disabled={busy || code.length < 6}>
+            Turn on authenticator app
+          </SubmitButton>
+          {cancel}
+        </form>
+      </AuthLayout>
+    );
+  }
+
+  if (step === "sms-phone") {
+    return (
+      <AuthLayout icon={MessageSquare} title="Add your mobile number" subtitle="We'll text you a code to confirm it" footer={footer}>
+        <AuthError>{error}</AuthError>
+        <form onSubmit={sendPhoneCode} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="mfa-phone">Mobile number</Label>
+            <Input
+              id="mfa-phone"
+              type="tel"
+              autoComplete="tel"
+              inputMode="tel"
+              placeholder="0803 123 4567"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="h-12"
+              required
+            />
+            <p className="text-xs text-muted-foreground">Nigerian numbers can start with 0. For other countries include the + code.</p>
+          </div>
+          <SubmitButton busy={busy} busyLabel="Sending..." disabled={busy || phone.trim().length < 6}>
+            Text me a code
+          </SubmitButton>
+          {cancel}
+        </form>
+      </AuthLayout>
+    );
+  }
+
+  if (step === "sms-code" || step === "remove-sms" || step === "remove-totp") {
+    const removing = step !== "sms-code";
+    const viaSms = step !== "remove-totp";
+    const action =
+      step === "sms-code"
+        ? () => authApi.smsEnable(code)
+        : () => authApi.mfaDisable(step === "remove-sms" ? "sms" : "totp", code);
+    return (
+      <AuthLayout
+        icon={viaSms ? MessageSquare : Smartphone}
+        title={removing ? "Confirm it's you" : "Enter the code we texted"}
+        subtitle={viaSms ? `Sent to ${phoneHint || status.phone_hint}` : "Enter the current code from your authenticator app"}
+        footer={footer}
+      >
+        <AuthError>{error}</AuthError>
+        <form onSubmit={submit(action)} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="mfa-code">6-digit code</Label>
+            <CodeInput id="mfa-code" value={code} onChange={setCode} />
+          </div>
+          <SubmitButton busy={busy} busyLabel="Checking..." variant={removing ? "destructive" : undefined} disabled={busy || code.length < 6}>
+            {removing ? "Remove" : "Turn on text messages"}
+          </SubmitButton>
+          {viaSms && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={step === "sms-code" ? sendPhoneCode : startRemoveSms}
+              className="block w-full text-center text-sm font-medium text-primary hover:underline disabled:opacity-50"
+            >
+              Send a new code
+            </button>
+          )}
+          {cancel}
+        </form>
+      </AuthLayout>
+    );
+  }
+
+  return (
+    <AuthLayout
+      icon={ShieldCheck}
+      title={status.enabled ? "Two-factor authentication is on" : "Two-factor authentication"}
+      subtitle={status.enabled ? "Sign-in asks for a code from one of your methods" : "Add a second step to sign-in"}
+      footer={footer}
+    >
+      <AuthError>{error}</AuthError>
+      <div className="space-y-3">
+        <Row
+          icon={Smartphone}
+          title="Authenticator app"
+          on={status.totp}
+          detail={status.totp ? "A code from the app on your phone." : "Recommended: works without signal, and codes change every 30 seconds."}
+        >
+          {status.totp ? (
+            <>
+              <Button size="sm" variant="outline" onClick={startTotp} disabled={busy}>
+                Move to a new phone
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setStep("remove-totp")} disabled={busy}>
+                Remove
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" onClick={startTotp} disabled={busy}>
+              Set up
+            </Button>
+          )}
+        </Row>
+
+        {(status.sms_available || status.sms) && (
+          <Row
+            icon={MessageSquare}
+            title="Text message"
+            on={status.sms}
+            detail={status.sms ? `Codes are texted to ${status.phone_hint}.` : "A code is texted to your mobile number at sign-in."}
+          >
+            {status.sms ? (
+              <>
+                {status.sms_available && (
+                  <Button size="sm" variant="outline" onClick={() => setStep("sms-phone")} disabled={busy}>
+                    Change number
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" onClick={startRemoveSms} disabled={busy}>
+                  Remove
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" onClick={() => setStep("sms-phone")} disabled={busy}>
+                Set up
+              </Button>
+            )}
+          </Row>
+        )}
+      </div>
+      <p className="mt-5 text-center text-xs text-muted-foreground">
+        Your facility may require a second factor before patient records can be opened. Lost your phone? An administrator can reset it.
+      </p>
+    </AuthLayout>
+  );
+}
+
+function Row({ icon: Icon, title, on, detail, children }) {
+  return (
+    <div className="rounded-xl border border-border p-4">
+      <div className="flex items-start gap-3">
+        <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 text-sm font-semibold">
+            {title}
+            {on && <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-label="On" />}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>
+          <div className="mt-3 flex flex-wrap gap-2">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,466 @@
+// Formulary data and dosing helpers. Pure: imported by both the server (safety
+// checks) and the UI (labels), so it carries no SDK or entity access.
+//
+// The interaction list is a small, clinician-approved LOCAL list, not a licensed
+// interaction database. Every screen that shows an interaction says so. Replace
+// it with a licensed source (e.g. BNF / Lexicomp) before production.
+
+export const INTERACTION_SOURCE =
+  "Local curated interaction list v1 — clinician-approved for this prototype, not a licensed interaction database.";
+
+export const FREQUENCIES = [
+  { value: "OD", label: "Once daily", perDay: 1 },
+  { value: "BD", label: "Twice a day", perDay: 2 },
+  { value: "TDS", label: "Three times a day", perDay: 3 },
+  { value: "QDS", label: "Four times a day", perDay: 4 },
+  { value: "Nocte", label: "At night", perDay: 1 },
+  { value: "Q4H", label: "Every 4 hours", perDay: 6 },
+  { value: "Q6H", label: "Every 6 hours", perDay: 4 },
+  { value: "Q8H", label: "Every 8 hours", perDay: 3 },
+  { value: "PRN", label: "When required", perDay: 0 },
+  { value: "Stat", label: "Single dose", perDay: 1 },
+];
+
+export const ROUTES = ["PO", "IV", "IM", "SC", "PR", "Topical", "Inhaled", "Nebulised"];
+
+export const DOSE_UNITS = ["mg", "mcg", "ml", "tablet", "capsule", "sachet", "puff"];
+
+export const dosesPerDay = (frequency) =>
+  FREQUENCIES.find((f) => f.value === frequency)?.perDay ?? 1;
+
+const UNIT_WORDS = {
+  mg: "mg",
+  mcg: "micrograms",
+  ml: "ml",
+  tablet: "tablet(s)",
+  capsule: "capsule(s)",
+  sachet: "sachet(s)",
+  puff: "puff(s)",
+};
+
+const ROUTE_WORDS = {
+  PO: "by mouth",
+  IV: "intravenously",
+  IM: "by intramuscular injection",
+  SC: "subcutaneously",
+  PR: "rectally",
+  Topical: "topically",
+  Inhaled: "by inhalation",
+  Nebulised: "by nebuliser",
+};
+
+// Plain-English label text. Deliberately avoids abbreviations a patient cannot read.
+export function plainInstructions(order) {
+  const dose = order.dose_value ? `${order.dose_value} ${UNIT_WORDS[order.dose_unit] || order.dose_unit}` : order.dose;
+  const frequency =
+    FREQUENCIES.find((f) => f.value === order.frequency)?.label.toLowerCase() || order.frequency;
+  const route = ROUTE_WORDS[order.route] || order.route;
+  const duration = order.duration_days ? ` for ${order.duration_days} day(s)` : "";
+  const extra = order.instructions ? ` ${order.instructions}` : "";
+  return `Take ${dose} ${route} ${frequency}${duration}.${extra}`;
+}
+
+// Cross-reactivity groups used by the allergy check. A recorded allergy to any
+// member (or to the group name) blocks every member of the group.
+export const ALLERGY_CLASSES = {
+  penicillin: [
+    "penicillin",
+    "amoxicillin",
+    "amoxicillin/clavulanate",
+    "ampicillin",
+    "flucloxacillin",
+    "cloxacillin",
+    "benzylpenicillin",
+    "piperacillin",
+    "co-amoxiclav",
+  ],
+  cephalosporin: ["ceftriaxone", "cefuroxime", "cefepime", "cefixime"],
+  sulfonamide: ["cotrimoxazole", "co-trimoxazole", "sulfamethoxazole", "sulfadiazine"],
+  nsaid: ["ibuprofen", "diclofenac", "naproxen", "aspirin"],
+};
+
+export const MEDICATIONS = [
+  {
+    code: "artemether-lumefantrine-20-120",
+    generic: "Artemether/Lumefantrine",
+    atc: "P01BF01",
+    strength: "20/120 mg",
+    form: "Tablet",
+    route: "PO",
+    unitMg: null,
+    priceKobo: 25000,
+    reorderLevel: 180,
+    reorderQty: 600,
+  },
+  {
+    code: "paracetamol-500",
+    generic: "Paracetamol",
+    atc: "N02BE01",
+    strength: "500 mg",
+    form: "Tablet",
+    route: "PO",
+    doseMgPerKg: 15,
+    maxDailyMgPerKg: 60,
+    maxDailyMgAdult: 4000,
+    unitMg: 500,
+    priceKobo: 2000,
+    reorderLevel: 300,
+    reorderQty: 1000,
+  },
+  {
+    code: "paracetamol-syrup-120",
+    generic: "Paracetamol",
+    atc: "N02BE01",
+    strength: "120 mg/5 ml",
+    form: "Syrup",
+    route: "PO",
+    doseMgPerKg: 15,
+    maxDailyMgPerKg: 60,
+    unitMg: null,
+    priceKobo: 35000,
+    reorderLevel: 20,
+    reorderQty: 60,
+  },
+  {
+    code: "amoxicillin-clavulanate-625",
+    generic: "Amoxicillin/Clavulanate",
+    atc: "J01CR02",
+    strength: "625 mg",
+    form: "Tablet",
+    route: "PO",
+    doseMgPerKg: 25,
+    maxDailyMgPerKg: 90,
+    unitMg: 625,
+    priceKobo: 12000,
+    reorderLevel: 120,
+    reorderQty: 400,
+  },
+  {
+    code: "amoxicillin-500",
+    generic: "Amoxicillin",
+    atc: "J01CA04",
+    strength: "500 mg",
+    form: "Capsule",
+    route: "PO",
+    doseMgPerKg: 15,
+    maxDailyMgPerKg: 60,
+    unitMg: 500,
+    priceKobo: 6000,
+    reorderLevel: 150,
+    reorderQty: 500,
+  },
+  {
+    code: "ceftriaxone-1g",
+    generic: "Ceftriaxone",
+    atc: "J01DD04",
+    strength: "1 g",
+    form: "Injection",
+    route: "IV",
+    unitMg: 1000,
+    priceKobo: 45000,
+    reorderLevel: 40,
+    reorderQty: 120,
+  },
+  {
+    code: "metronidazole-400",
+    generic: "Metronidazole",
+    atc: "J01XD01",
+    strength: "400 mg",
+    form: "Tablet",
+    route: "PO",
+    unitMg: 400,
+    priceKobo: 3000,
+    reorderLevel: 150,
+    reorderQty: 500,
+  },
+  {
+    code: "ibuprofen-400",
+    generic: "Ibuprofen",
+    atc: "M01AE01",
+    strength: "400 mg",
+    form: "Tablet",
+    route: "PO",
+    doseMgPerKg: 10,
+    maxDailyMgPerKg: 40,
+    maxDailyMgAdult: 2400,
+    unitMg: 400,
+    priceKobo: 3000,
+    reorderLevel: 200,
+    reorderQty: 600,
+  },
+  {
+    code: "omeprazole-20",
+    generic: "Omeprazole",
+    atc: "A02BC01",
+    strength: "20 mg",
+    form: "Capsule",
+    route: "PO",
+    unitMg: 20,
+    priceKobo: 8000,
+    reorderLevel: 100,
+    reorderQty: 300,
+  },
+  {
+    code: "amlodipine-5",
+    generic: "Amlodipine",
+    atc: "C08CA01",
+    strength: "5 mg",
+    form: "Tablet",
+    route: "PO",
+    unitMg: 5,
+    tallMan: "amLODIPine",
+    priceKobo: 5000,
+    reorderLevel: 200,
+    reorderQty: 600,
+  },
+  {
+    code: "losartan-50",
+    generic: "Losartan",
+    atc: "C09CA01",
+    strength: "50 mg",
+    form: "Tablet",
+    route: "PO",
+    unitMg: 50,
+    tallMan: "loSARtan",
+    priceKobo: 7000,
+    reorderLevel: 150,
+    reorderQty: 400,
+  },
+  {
+    code: "metformin-500",
+    generic: "Metformin",
+    atc: "A10BA02",
+    strength: "500 mg",
+    form: "Tablet",
+    route: "PO",
+    unitMg: 500,
+    priceKobo: 4000,
+    reorderLevel: 200,
+    reorderQty: 600,
+  },
+  {
+    code: "salbutamol-inhaler-100",
+    generic: "Salbutamol",
+    atc: "R03AC02",
+    strength: "100 mcg",
+    form: "Inhaler",
+    route: "Inhaled",
+    priceKobo: 250000,
+    reorderLevel: 15,
+    reorderQty: 40,
+  },
+  {
+    code: "ors-sachet",
+    generic: "Oral rehydration salts",
+    atc: "A07CA",
+    strength: "20.5 g",
+    form: "Sachet",
+    route: "PO",
+    priceKobo: 15000,
+    reorderLevel: 60,
+    reorderQty: 200,
+  },
+  {
+    code: "ferrous-sulphate-200",
+    generic: "Ferrous sulphate",
+    atc: "B03AA07",
+    strength: "200 mg",
+    form: "Tablet",
+    route: "PO",
+    unitMg: 200,
+    priceKobo: 3000,
+    reorderLevel: 200,
+    reorderQty: 600,
+  },
+  {
+    code: "ciprofloxacin-500",
+    generic: "Ciprofloxacin",
+    atc: "J01MA02",
+    strength: "500 mg",
+    form: "Tablet",
+    route: "PO",
+    unitMg: 500,
+    priceKobo: 6000,
+    reorderLevel: 150,
+    reorderQty: 400,
+  },
+  {
+    code: "cotrimoxazole-480",
+    generic: "Cotrimoxazole",
+    atc: "J01EE01",
+    strength: "480 mg",
+    form: "Tablet",
+    route: "PO",
+    unitMg: 480,
+    priceKobo: 4000,
+    reorderLevel: 150,
+    reorderQty: 400,
+  },
+  {
+    code: "amitriptyline-25",
+    generic: "Amitriptyline",
+    atc: "N06AA09",
+    strength: "25 mg",
+    form: "Tablet",
+    route: "PO",
+    unitMg: 25,
+    tallMan: "aMITRIPTYline",
+    priceKobo: 4000,
+    reorderLevel: 80,
+    reorderQty: 200,
+  },
+  {
+    code: "diazepam-5",
+    generic: "Diazepam",
+    atc: "N05BA01",
+    strength: "5 mg",
+    form: "Tablet",
+    route: "PO",
+    unitMg: 5,
+    controlled: true,
+    priceKobo: 5000,
+    reorderLevel: 40,
+    reorderQty: 100,
+  },
+  {
+    code: "morphine-10",
+    generic: "Morphine",
+    atc: "N02AA01",
+    strength: "10 mg/ml",
+    form: "Injection",
+    route: "IV",
+    unitMg: 10,
+    controlled: true,
+    tallMan: "MORphine",
+    priceKobo: 60000,
+    reorderLevel: 20,
+    reorderQty: 60,
+  },
+];
+
+// Brand products. NAFDAC numbers are left blank on purpose: they must be captured
+// from the pack at goods receipt, never invented.
+export const PRODUCTS = [
+  { code: "paracetamol-500", brand: "Emzor Paracetamol", manufacturer: "Emzor", packSize: 100, priceKobo: 2000 },
+  { code: "paracetamol-500", brand: "Fidson Paracetamol", manufacturer: "Fidson", packSize: 100, priceKobo: 2200 },
+  { code: "artemether-lumefantrine-20-120", brand: "Coartem 20/120", manufacturer: "Novartis", packSize: 6, priceKobo: 25000 },
+  { code: "artemether-lumefantrine-20-120", brand: "Lonart 20/120", manufacturer: "Bliss GVS", packSize: 6, priceKobo: 22000 },
+  { code: "amoxicillin-clavulanate-625", brand: "Augmentin 625", manufacturer: "GSK", packSize: 10, priceKobo: 18000 },
+  { code: "amoxicillin-clavulanate-625", brand: "Clavam 625", manufacturer: "Alkem", packSize: 10, priceKobo: 14000 },
+  { code: "amlodipine-5", brand: "Norvasc 5", manufacturer: "Pfizer", packSize: 30, priceKobo: 9000 },
+  { code: "amlodipine-5", brand: "Amlodac 5", manufacturer: "Zydus", packSize: 30, priceKobo: 5000 },
+  { code: "ciprofloxacin-500", brand: "Ciprotab 500", manufacturer: "Ranbaxy", packSize: 10, priceKobo: 8000 },
+  { code: "metformin-500", brand: "Glucophage 500", manufacturer: "Merck", packSize: 30, priceKobo: 7000 },
+];
+
+// tier: hard_stop (blocks) | interruptive (needs a reason) | passive (shown only)
+export const INTERACTIONS = [
+  {
+    a: "ciprofloxacin",
+    b: "ferrous sulphate",
+    tier: "interruptive",
+    note: "Iron chelates ciprofloxacin and cuts absorption. Separate doses by at least 2 hours.",
+  },
+  {
+    a: "ciprofloxacin",
+    b: "ibuprofen",
+    tier: "interruptive",
+    note: "Fluoroquinolone with an NSAID raises the seizure threshold risk.",
+  },
+  {
+    a: "ibuprofen",
+    b: "losartan",
+    tier: "interruptive",
+    note: "NSAID with an ARB reduces renal perfusion and can raise potassium.",
+  },
+  {
+    a: "ibuprofen",
+    b: "metformin",
+    tier: "passive",
+    note: "NSAIDs may worsen renal function and so increase metformin exposure.",
+  },
+  {
+    a: "metronidazole",
+    b: "artemether/lumefantrine",
+    tier: "passive",
+    note: "Both may prolong the QT interval; review if other QT-prolonging drugs are used.",
+  },
+  {
+    a: "omeprazole",
+    b: "ferrous sulphate",
+    tier: "passive",
+    note: "Reduced gastric acid lowers iron absorption.",
+  },
+  {
+    a: "diazepam",
+    b: "morphine",
+    tier: "interruptive",
+    note: "Additive sedation and respiratory depression. Reduce doses and monitor.",
+  },
+  {
+    a: "amitriptyline",
+    b: "morphine",
+    tier: "passive",
+    note: "Additive sedation; anticholinergic effects may worsen.",
+  },
+];
+
+export const ORDER_SETS = [
+  {
+    code: "malaria-adult",
+    label: "Uncomplicated malaria (adult)",
+    drug: "artemether-lumefantrine-20-120",
+    doseValue: 4,
+    doseUnit: "tablet",
+    route: "PO",
+    frequency: "BD",
+    durationDays: 3,
+    indication: "Uncomplicated P. falciparum malaria",
+  },
+  {
+    code: "uti",
+    label: "Uncomplicated urinary tract infection",
+    drug: "ciprofloxacin-500",
+    doseValue: 500,
+    doseUnit: "mg",
+    route: "PO",
+    frequency: "BD",
+    durationDays: 3,
+    indication: "Uncomplicated urinary tract infection",
+  },
+  {
+    code: "pain-fever",
+    label: "Pain or fever (adult)",
+    drug: "paracetamol-500",
+    doseValue: 1000,
+    doseUnit: "mg",
+    route: "PO",
+    frequency: "TDS",
+    durationDays: 3,
+    indication: "Pain or fever",
+  },
+  {
+    code: "hypertension",
+    label: "Newly diagnosed hypertension",
+    drug: "amlodipine-5",
+    doseValue: 5,
+    doseUnit: "mg",
+    route: "PO",
+    frequency: "OD",
+    durationDays: 30,
+    indication: "Essential hypertension",
+  },
+  {
+    code: "gastroenteritis",
+    label: "Acute gastroenteritis (rehydration)",
+    drug: "ors-sachet",
+    doseValue: 1,
+    doseUnit: "sachet",
+    route: "PO",
+    frequency: "TDS",
+    durationDays: 3,
+    indication: "Acute diarrhoeal dehydration",
+  },
+];
+
+export const MEDICATION_MAP = Object.fromEntries(MEDICATIONS.map((m) => [m.code, m]));
