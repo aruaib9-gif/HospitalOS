@@ -27,6 +27,7 @@ import {
   Wallet,
 } from "lucide-react";
 import BrandMark from "@/components/shell/BrandMark";
+import ContactDialog from "@/components/landing/ContactDialog";
 import LandingEffects from "@/components/landing/LandingEffects";
 import LandingNav from "@/components/landing/LandingNav";
 import { PHOTOS } from "@/components/landing/photos";
@@ -517,9 +518,9 @@ export default function LandingPage() {
                 HospitalOS.
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <a href={`mailto:${CONTACT_EMAIL}?subject=HospitalOS%20for%20our%20facility`} className="landing-btn-light h-14 px-7 text-base">
+                <ContactDialog className="landing-btn-light h-14 px-7 text-base">
                   <Mail className="h-5 w-5" aria-hidden="true" /> Talk to us
-                </a>
+                </ContactDialog>
                 <Link href="/register" className="landing-btn-ghost h-14 px-7 text-base">
                   Create your account
                 </Link>

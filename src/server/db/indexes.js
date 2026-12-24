@@ -5,6 +5,7 @@
 export const INDEXES = {
   User: [[{ email: 1 }, { unique: true }]],
   AuthCode: [[{ user_id: 1, purpose: 1 }], [{ code_hash: 1 }], [{ expire_at: 1 }, { expireAfterSeconds: 0 }]],
+  ContactRequest: [[{ created_date: -1 }], [{ email: 1 }]],
   RateLimit: [[{ expire_at: 1 }, { expireAfterSeconds: 0 }]],
   StaffProfile: [[{ user_id: 1 }], [{ user_email: 1 }], [{ tenant_id: 1, is_active: 1 }]],
   UserRoleAssignment: [[{ staff_id: 1 }], [{ user_id: 1 }], [{ tenant_id: 1, role_key: 1 }]],

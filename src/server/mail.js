@@ -9,11 +9,18 @@ import nodemailer from "nodemailer";
 
 const from = () => process.env.MAIL_FROM || "HospitalOS <no-reply@localhost>";
 
-async function sendResend({ to, subject, body, html }) {
+async function sendResend({ to, subject, body, html, replyTo }) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: from(), to: [to], subject, text: body, ...(html ? { html } : {}) }),
+    body: JSON.stringify({
+      from: from(),
+      to: [to],
+      subject,
+      text: body,
+      ...(html ? { html } : {}),
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    }),
   });
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}));
@@ -38,9 +45,9 @@ function getTransport() {
   return transport;
 }
 
-export async function sendEmail({ to, subject, body, html }) {
+export async function sendEmail({ to, subject, body, html, replyTo }) {
   if (!to) throw new Error("sendEmail: missing recipient");
-  if (process.env.RESEND_API_KEY) return sendResend({ to, subject, body, html });
+  if (process.env.RESEND_API_KEY) return sendResend({ to, subject, body, html, replyTo });
   const smtp = getTransport();
   if (!smtp) {
     console.info(`\n[mail] To: ${to}\n[mail] Subject: ${subject}\n${body}\n`);
@@ -52,6 +59,7 @@ export async function sendEmail({ to, subject, body, html }) {
     subject,
     text: body,
     html,
+    replyTo,
   });
   return { delivered: true };
 }
