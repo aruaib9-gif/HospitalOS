@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import QRCode from "qrcode";
-import { CheckCircle2, Loader2, Mail, MessageSquare, ShieldCheck, Smartphone } from "lucide-react";
+import { CheckCircle2, Loader2, LogIn, Mail, MessageSquare, ShieldCheck, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AuthLayout } from "@/components/auth/AuthLayout";
@@ -34,8 +34,15 @@ export function MfaPage() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // The sign-in behind this page ended (signed out in another tab, revoked, expired): every call
+  // now fails, so the page says so and offers the way back instead of repeating the error.
+  const [signedOut, setSignedOut] = useState(false);
+  const fail = useCallback((err) => {
+    if (err?.status === 401) setSignedOut(true);
+    else setError(err.message);
+  }, []);
 
-  const load = useCallback(() => authApi.mfaStatus().then(setStatus).catch((err) => setError(err.message)), []);
+  const load = useCallback(() => authApi.mfaStatus().then(setStatus).catch(fail), [fail]);
 
   useEffect(() => {
     if (isLoadingAuth) return;
@@ -64,7 +71,7 @@ export function MfaPage() {
         await Promise.all([load(), queryClient.invalidateQueries()]);
       }
     } catch (err) {
-      setError(err.message);
+      fail(err);
     } finally {
       setBusy(false);
     }
@@ -140,6 +147,20 @@ export function MfaPage() {
       Cancel
     </button>
   );
+
+  if (signedOut) {
+    return (
+      <AuthLayout icon={LogIn} title="Your sign-in has ended" subtitle="Sign in again to finish setting up two-factor authentication">
+        <p className="text-sm text-muted-foreground">
+          You were signed out, perhaps in another tab or window of this browser. Nothing was changed on your account. Any code
+          we sent you can be ignored; you&rsquo;ll get a new one.
+        </p>
+        <Button type="button" onClick={navigateToLogin} className="mt-6 h-11 w-full">
+          Sign in again
+        </Button>
+      </AuthLayout>
+    );
+  }
 
   if (!status) {
     return (

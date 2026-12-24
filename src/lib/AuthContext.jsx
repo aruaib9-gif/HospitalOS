@@ -69,11 +69,14 @@ export function AuthProvider({ children }) {
     const channel = new BroadcastChannel(CHANNEL);
     channel.onmessage = (event) => {
       if (event.data?.type !== "signed-out") return;
-      queryClient.clear();
       clearLocalPatientData();
       if (PUBLIC_PATHS.includes(window.location.pathname)) {
-        queryClient.fetchQuery({ ...authQuery, staleTime: 0 }).catch(() => {});
+        // Reset, not clear: clear() detaches the page's live queries, so it kept showing the old
+        // account. Reset drops every cached result and refetches what is on screen, so the page
+        // sees it is signed out (/mfa then sends the person to sign in).
+        queryClient.resetQueries().catch(() => {});
       } else {
+        queryClient.clear();
         window.location.replace(SIGNED_OUT_URL);
       }
     };

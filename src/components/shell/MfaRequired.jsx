@@ -33,7 +33,7 @@ export default function MfaRequired({ message }) {
           </Link>
         </div>
         <p className="mt-4 text-[11.5px] leading-relaxed text-muted-foreground">
-          Use an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password) or have codes texted to your phone.
+          Use an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password) or have codes emailed to you.
           Ask your administrator if you have lost your phone.
         </p>
       </div>
