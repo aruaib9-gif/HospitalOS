@@ -120,7 +120,7 @@ const SelectField = React.forwardRef(function SelectField(
         ref={ref}
         {...rest}
         className={cn(
-          "inline-flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-sm shadow-none transition-colors",
+          "group inline-flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-sm shadow-none transition-colors",
           "hover:border-foreground/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[state=open]:border-primary/60 data-[state=open]:ring-2 data-[state=open]:ring-primary/15",
           "disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted-foreground aria-[invalid=true]:border-destructive",
           className,
@@ -131,7 +131,7 @@ const SelectField = React.forwardRef(function SelectField(
         </span>
         {/* Kept clear of the edge whatever padding the caller's className sets. */}
         <SelectPrimitive.Icon asChild>
-          <ChevronDown className="mr-1 h-4 w-4 shrink-0 opacity-55 transition-transform duration-200 [[data-state=open]_&]:rotate-180" aria-hidden="true" />
+          <ChevronDown className="mr-1 h-4 w-4 shrink-0 opacity-55 transition-transform duration-200 group-data-[state=open]:rotate-180" aria-hidden="true" />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
 
