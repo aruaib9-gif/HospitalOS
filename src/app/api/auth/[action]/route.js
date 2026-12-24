@@ -15,7 +15,18 @@ import {
 } from "@/server/auth/session";
 import { signOut } from "@/server/auth/signout";
 import { generateSecret, otpauthUrl, verifyTotp } from "@/server/auth/totp";
-import { consumeSmsCode, mfaMethods, mfaSummary, refreshMfaState, sendSmsCode, verifyMfaCode } from "@/server/auth/mfa";
+import {
+  consumeCode,
+  consumeSmsCode,
+  maskEmail,
+  mfaMethods,
+  mfaSummary,
+  refreshMfaState,
+  sendEmailCode,
+  sendSmsCode,
+  signInMethods,
+  verifyMfaCode,
+} from "@/server/auth/mfa";
 import { googleConfigured } from "@/server/auth/google";
 import { maskPhone, normalizePhone, smsAvailable } from "@/server/sms";
 import { assertSameOrigin, clientIp, rateLimit } from "@/server/security";
@@ -40,7 +51,7 @@ export const dynamic = "force-dynamic";
 const email = z.string().trim().min(3).max(254);
 const password = z.string().min(1).max(200);
 const code = z.string().trim().min(6).max(10);
-const method = z.enum(["totp", "sms"]);
+const method = z.enum(["totp", "sms", "email"]);
 const mfaToken = z.string().max(2000).optional();
 
 const parse = (schema, body) => {
@@ -66,11 +77,17 @@ async function pendingMfaUser(token) {
   return user;
 }
 
+// What a pending second step may offer.
+const challengeDetails = (user) => ({
+  methods: signInMethods(user),
+  phone_hint: maskPhone(user.mfa_phone),
+  email_hint: maskEmail(user.email),
+});
+
 const challengeFor = async (user) => ({
   mfa_required: true,
   mfa_token: await issueMfaToken(user),
-  methods: mfaMethods(user),
-  phone_hint: maskPhone(user.mfa_phone),
+  ...challengeDetails(user),
 });
 
 const handlers = {
@@ -136,7 +153,16 @@ const handlers = {
   async "mfa-challenge"(body) {
     const data = parse(z.object({ mfa_token: mfaToken }), body);
     const user = await pendingMfaUser(data.mfa_token);
-    return { methods: mfaMethods(user), phone_hint: maskPhone(user.mfa_phone) };
+    return challengeDetails(user);
+  },
+
+  async "mfa-send-email"(body) {
+    const data = parse(z.object({ mfa_token: mfaToken }), body);
+    const user = await pendingMfaUser(data.mfa_token);
+    if (!signInMethods(user).includes("email")) throw new AuthError("Email codes aren't set up for this account.", 400, "no_email");
+    await rateLimit(`email:login:${user.id}`, { limit: 5, windowSeconds: 900 });
+    await sendEmailCode(user, "email_login");
+    return { ok: true, email_hint: maskEmail(user.email) };
   },
 
   async "mfa-send-sms"(body) {
@@ -152,7 +178,9 @@ const handlers = {
     const data = parse(z.object({ mfa_token: mfaToken, code, method: method.optional() }), body);
     const user = await pendingMfaUser(data.mfa_token);
     await rateLimit(`mfa:verify:${user.id}`, { limit: 10, windowSeconds: 600 });
-    const use = data.method || (user.mfa_secret ? "totp" : "sms");
+    const allowed = signInMethods(user);
+    const use = data.method || allowed[0];
+    if (!allowed.includes(use)) throw new AuthError("Choose another way to verify.", 400, "method_unavailable");
     await verifyMfaCode(user, use, data.code, "sms_login");
     await clearPendingMfaCookie();
     await createSession(user);
@@ -190,7 +218,7 @@ const handlers = {
 
   async "mfa-status"() {
     const user = await signedInUser();
-    return { ...mfaSummary(user), sms_available: smsAvailable() };
+    return { ...mfaSummary(user), sms_available: smsAvailable(), proof_methods: signInMethods(user) };
   },
 
   // --- Authenticator app ---------------------------------------------------
@@ -244,16 +272,48 @@ const handlers = {
     return { ok: true, phone_hint: maskPhone(user.mfa_phone) };
   },
 
+  // --- Email codes -----------------------------------------------------------
+
+  // Sends a code to the account's own address; mfa-email-enable confirms it.
+  async "mfa-email-setup"() {
+    const user = await signedInUser();
+    if (!user.email_verified) throw new AuthError("Confirm your email address first.", 409, "email_unverified");
+    await rateLimit(`email:setup:${user.id}`, { limit: 5, windowSeconds: 3600 });
+    await sendEmailCode(user, "email_setup");
+    return { ok: true, email_hint: maskEmail(user.email) };
+  },
+
+  async "mfa-email-enable"(body) {
+    const data = parse(z.object({ code }), body);
+    const user = await signedInUser();
+    await consumeCode(user, "email_setup", data.code);
+    const updated = await refreshMfaState(user.id, { mfa_email: true });
+    return { user: publicUser(updated) };
+  },
+
+  // A code to prove it is you before a change, by email.
+  async "mfa-email-proof"() {
+    const user = await signedInUser();
+    if (!signInMethods(user).includes("email")) throw new AuthError("Email codes aren't set up for this account.", 400, "no_email");
+    await rateLimit(`email:proof:${user.id}`, { limit: 5, windowSeconds: 900 });
+    await sendEmailCode(user, "email_proof");
+    return { ok: true, email_hint: maskEmail(user.email) };
+  },
+
   // --- Removing a method -----------------------------------------------------
 
   // Removes one method, proven with a current code from that same method.
   async "mfa-disable"(body) {
-    const data = parse(z.object({ code, method: method.optional() }), body);
+    // `proof` is the method the code came from; by default the one being removed.
+    const data = parse(z.object({ code, method: method.optional(), proof: method.optional() }), body);
     const user = await signedInUser();
     const target = data.method || "totp";
+    const proof = data.proof || target;
+    if (!signInMethods(user).includes(proof)) throw new AuthError("Choose another way to confirm it's you.", 400, "method_unavailable");
     await rateLimit(`mfa:disable:${user.id}`, { limit: 10, windowSeconds: 900 });
-    await verifyMfaCode(user, target, data.code, "sms_proof");
-    const patch = target === "sms" ? { mfa_phone: "" } : { mfa_secret: "", mfa_pending_secret: "" };
+    await verifyMfaCode(user, proof, data.code, "sms_proof");
+    const patch =
+      target === "sms" ? { mfa_phone: "" } : target === "email" ? { mfa_email: false } : { mfa_secret: "", mfa_pending_secret: "" };
     const updated = await refreshMfaState(user.id, patch);
     return { user: publicUser(updated) };
   },
@@ -267,6 +327,10 @@ const LIMITS = {
   login: { ip: [30, 300], email: [15, 900] },
   "mfa-verify": { ip: [30, 300] },
   "mfa-send-sms": { ip: [10, 900] },
+  "mfa-send-email": { ip: [10, 900] },
+  "mfa-email-setup": { ip: [10, 3600] },
+  "mfa-email-enable": { ip: [20, 900] },
+  "mfa-email-proof": { ip: [10, 900] },
   "mfa-challenge": { ip: [30, 300] },
   register: { ip: [10, 3600], email: [5, 3600] },
   "resend-code": { ip: [10, 3600], email: [5, 3600] },

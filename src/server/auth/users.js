@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import bcrypt from "bcryptjs";
 import { getDb } from "@/server/db/store";
 import { appUrl, sendEmail } from "@/server/mail";
+import { renderEmail } from "@/server/emailTemplate";
 
 // Accounts: email + password, email verification by a 6-digit code, password reset by a
 // one-time link, and an optional authenticator-app (TOTP) second factor.
@@ -106,8 +107,15 @@ export async function sendVerificationCode(user) {
   const code = await issueCode(user, "verify_email");
   await sendEmail({
     to: user.email,
-    subject: "Your HospitalOS verification code",
-    body: `Your verification code is ${code}.\n\nIt expires in ${CODE_MINUTES} minutes. If you did not create a HospitalOS account, ignore this email.`,
+    subject: `${code} is your HospitalOS verification code`,
+    ...renderEmail({
+      preheader: `Confirm your email to finish creating your account. The code expires in ${CODE_MINUTES} minutes.`,
+      heading: "Confirm your email",
+      paragraphs: ["Welcome to HospitalOS. Enter this code to confirm your email address and finish creating your account."],
+      code,
+      codeNote: `Expires in ${CODE_MINUTES} minutes`,
+      note: "If you didn't create a HospitalOS account, you can ignore this email: no account is created without this code.",
+    }),
   });
 }
 
@@ -169,7 +177,16 @@ export async function requestPasswordReset({ email }) {
   await sendEmail({
     to: user.email,
     subject: "Reset your HospitalOS password",
-    body: `Someone asked to reset the password for ${user.email}.\n\nSet a new password here (the link works once, for ${RESET_MINUTES} minutes):\n${appUrl(`/reset-password?token=${token}`)}\n\nIf this wasn't you, ignore this email: your password stays the same.`,
+    ...renderEmail({
+      preheader: `Set a new password. The link works once, for ${RESET_MINUTES} minutes.`,
+      heading: "Reset your password",
+      paragraphs: [
+        `We received a request to reset the password for ${user.email}.`,
+        `Choose a new password with the button below. The link works once, for ${RESET_MINUTES} minutes, and signs you out of every device.`,
+      ],
+      button: { label: "Set a new password", url: appUrl(`/reset-password?token=${token}`) },
+      note: "Didn't ask for this? Ignore this email: your password stays the same and nobody can use this link without access to your inbox.",
+    }),
   });
 }
 
@@ -202,10 +219,19 @@ export async function inviteUser(email, { facility } = {}) {
   const path = existing?.email_verified ? "/login" : `/register?email=${encodeURIComponent(normalized)}`;
   await sendEmail({
     to: normalized,
-    subject: "You have been invited to HospitalOS",
-    body: `You have been given access to ${facility || "a facility"} on HospitalOS.\n\n${
-      existing?.email_verified ? "Sign in with your existing account" : "Create your account with this email address"
-    }:\n${appUrl(path)}`,
+    subject: `You've been invited to ${facility || "a facility"} on HospitalOS`,
+    ...renderEmail({
+      preheader: `You now have access to ${facility || "a facility"} on HospitalOS.`,
+      heading: "You're invited to HospitalOS",
+      paragraphs: [
+        `You've been given access to ${facility || "a facility"} on HospitalOS, the hospital information system your team uses for patient records, queues, lab, pharmacy and billing.`,
+        existing?.email_verified
+          ? "Sign in with your existing HospitalOS account to get started."
+          : `Create your account with this email address (${normalized}) to get started.`,
+      ],
+      button: { label: existing?.email_verified ? "Sign in" : "Create your account", url: appUrl(path) },
+      note: "Not expecting this? You can ignore this email, or let the facility administrator know.",
+    }),
   });
 }
 
@@ -220,6 +246,7 @@ export async function resetUserMfa(userId) {
     mfa_secret: "",
     mfa_pending_secret: "",
     mfa_phone: "",
+    mfa_email: false,
     mfa_enabled_at: "",
     session_version: (user.session_version || 1) + 1,
   });

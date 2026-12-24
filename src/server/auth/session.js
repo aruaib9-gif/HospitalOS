@@ -180,7 +180,7 @@ export function publicUser(user) {
     full_name: user.full_name || "",
     email_verified: !!user.email_verified,
     mfa_enabled: !!user.mfa_enabled,
-    mfa_methods: [user.mfa_secret ? "totp" : null, user.mfa_phone ? "sms" : null].filter(Boolean),
+    mfa_methods: [user.mfa_secret ? "totp" : null, user.mfa_email ? "email" : null, user.mfa_phone ? "sms" : null].filter(Boolean),
     has_password: !!user.password_hash,
     google_linked: !!user.google_sub,
     created_date: user.created_date,

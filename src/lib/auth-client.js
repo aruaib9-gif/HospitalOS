@@ -20,6 +20,7 @@ export const authApi = {
   // mfaToken is omitted after Google sign-in: the server reads it from a cookie.
   mfaChallenge: (mfaToken) => postJson("/api/auth/mfa-challenge", { mfa_token: mfaToken }),
   sendMfaSms: (mfaToken) => postJson("/api/auth/mfa-send-sms", { mfa_token: mfaToken }),
+  sendMfaEmail: (mfaToken) => postJson("/api/auth/mfa-send-email", { mfa_token: mfaToken }),
   verifyMfa: (mfaToken, code, method) => postJson("/api/auth/mfa-verify", { mfa_token: mfaToken, code, method }),
   register: ({ email, password, full_name }) => postJson("/api/auth/register", { email, password, full_name }),
   verifyEmail: (email, code) => postJson("/api/auth/verify-email", { email, code }),
@@ -33,7 +34,10 @@ export const authApi = {
   smsSetup: (phone) => postJson("/api/auth/mfa-sms-setup", { phone }),
   smsEnable: (code) => postJson("/api/auth/mfa-sms-enable", { code }),
   smsProof: () => postJson("/api/auth/mfa-sms-proof", {}),
-  mfaDisable: (method, code) => postJson("/api/auth/mfa-disable", { method, code }),
+  emailSetup: () => postJson("/api/auth/mfa-email-setup", {}),
+  emailEnable: (code) => postJson("/api/auth/mfa-email-enable", { code }),
+  emailProof: () => postJson("/api/auth/mfa-email-proof", {}),
+  mfaDisable: (method, code, proof) => postJson("/api/auth/mfa-disable", { method, code, proof }),
 };
 
 // Full-page redirect into Google sign-in, coming back to `returnTo`.

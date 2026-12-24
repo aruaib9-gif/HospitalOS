@@ -2,6 +2,7 @@ import { z } from "zod";
 import { errorResponse, ValidationError } from "@/server/action";
 import { getDb } from "@/server/db/store";
 import { sendEmail } from "@/server/mail";
+import { renderEmail } from "@/server/emailTemplate";
 import { assertSameOrigin, clientIp, rateLimit } from "@/server/security";
 
 // POST /api/contact: the "Talk to us" form on the landing page. Each enquiry is saved (so none
@@ -73,20 +74,20 @@ export async function POST(request) {
         to: INBOX,
         replyTo: data.email,
         subject: `New enquiry: ${data.facility} (${type})`,
-        body: [
-          `${data.name} sent an enquiry from the HospitalOS website.`,
-          "",
-          `Name:      ${data.name}`,
-          `Email:     ${data.email}`,
-          `Phone:     ${data.phone || "-"}`,
-          `Facility:  ${data.facility}`,
-          `Type:      ${type}`,
-          "",
-          "Message:",
-          data.message,
-          "",
-          `Reply to this email to answer ${data.name} directly. Reference: ${enquiry.id}`,
-        ].join("\n"),
+        ...renderEmail({
+          preheader: `${data.name} from ${data.facility}: ${data.message.slice(0, 90)}`,
+          heading: "New website enquiry",
+          paragraphs: [`${data.name} sent an enquiry from the HospitalOS website.`],
+          details: [
+            ["Name", data.name],
+            ["Email", data.email],
+            ["Phone", data.phone || "-"],
+            ["Facility", data.facility],
+            ["Type", type],
+            ["Message", data.message],
+          ],
+          note: `Reply to this email to answer ${data.name} directly. Reference: ${enquiry.id}`,
+        }),
       });
       await getDb().ContactRequest.update(enquiry.id, { emailed: true });
     } catch (err) {

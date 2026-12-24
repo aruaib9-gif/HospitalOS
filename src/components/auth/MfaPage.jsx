@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import QRCode from "qrcode";
-import { CheckCircle2, Loader2, MessageSquare, ShieldCheck, Smartphone } from "lucide-react";
+import { CheckCircle2, Loader2, Mail, MessageSquare, ShieldCheck, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AuthLayout } from "@/components/auth/AuthLayout";
@@ -13,20 +13,24 @@ import { Label } from "@/components/ui/label";
 import { authApi } from "@/lib/auth-client";
 import { useAuth } from "@/lib/AuthContext";
 
-// /mfa: the signed-in account's second factors. Two methods, either or both:
+// /mfa: the signed-in account's second factors. Any of:
 //   - an authenticator app (6-digit code that changes every 30 seconds)
+//   - a code emailed to the account's address
 //   - text message to a mobile number
 // With at least one on, every sign-in (password or Google) asks for a code.
 export function MfaPage() {
   const { user, isLoadingAuth, navigateToLogin } = useAuth();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState(null);
-  // null | "totp-setup" | "sms-phone" | "sms-code" | "remove-totp" | "remove-sms"
+  // null | "totp-setup" | "sms-phone" | "sms-code" | "email-code" | "remove-totp" | "remove-sms" | "remove-email"
   const [step, setStep] = useState(null);
   const [setup, setSetup] = useState(null);
   const [qr, setQr] = useState("");
   const [phone, setPhone] = useState("");
   const [phoneHint, setPhoneHint] = useState("");
+  const [emailHint, setEmailHint] = useState("");
+  // How the current "confirm it's you" code was sent: "sms" | "email" | "totp".
+  const [proofVia, setProofVia] = useState("sms");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,12 +89,39 @@ export function MfaPage() {
     });
   };
 
+  // Proves it's you by text when texts can be sent, else by email (stop-gap while no SMS
+  // provider is set up).
   const startRemoveSms = () =>
     run(async () => {
-      const result = await authApi.smsProof();
-      setPhoneHint(result.phone_hint);
+      if (status.sms_available || !status.proof_methods?.includes("email")) {
+        const result = await authApi.smsProof();
+        setPhoneHint(result.phone_hint);
+        setProofVia("sms");
+      } else {
+        const result = await authApi.emailProof();
+        setEmailHint(result.email_hint);
+        setProofVia("email");
+      }
       setCode("");
       setStep("remove-sms");
+    });
+
+  const startEmail = () =>
+    run(async () => {
+      const result = await authApi.emailSetup();
+      setEmailHint(result.email_hint);
+      setProofVia("email");
+      setCode("");
+      setStep("email-code");
+    });
+
+  const startRemoveEmail = () =>
+    run(async () => {
+      const result = await authApi.emailProof();
+      setEmailHint(result.email_hint);
+      setProofVia("email");
+      setCode("");
+      setStep("remove-email");
     });
 
   const submit = (fn) => (e) => {
@@ -172,18 +203,27 @@ export function MfaPage() {
     );
   }
 
-  if (step === "sms-code" || step === "remove-sms" || step === "remove-totp") {
-    const removing = step !== "sms-code";
-    const viaSms = step !== "remove-totp";
-    const action =
-      step === "sms-code"
-        ? () => authApi.smsEnable(code)
-        : () => authApi.mfaDisable(step === "remove-sms" ? "sms" : "totp", code);
+  if (["sms-code", "email-code", "remove-sms", "remove-totp", "remove-email"].includes(step)) {
+    const removing = step.startsWith("remove-");
+    const via = step === "remove-totp" ? "totp" : step === "sms-code" ? "sms" : proofVia;
+    const action = {
+      "sms-code": () => authApi.smsEnable(code),
+      "email-code": () => authApi.emailEnable(code),
+      "remove-sms": () => authApi.mfaDisable("sms", code, proofVia),
+      "remove-email": () => authApi.mfaDisable("email", code, "email"),
+      "remove-totp": () => authApi.mfaDisable("totp", code),
+    }[step];
+    const resend = { "sms-code": sendPhoneCode, "email-code": startEmail, "remove-sms": startRemoveSms, "remove-email": startRemoveEmail }[step];
+    const subtitle = {
+      sms: `Sent to ${phoneHint || status.phone_hint}`,
+      email: `We emailed a code to ${emailHint || status.email_hint}`,
+      totp: "Enter the current code from your authenticator app",
+    }[via];
     return (
       <AuthLayout
-        icon={viaSms ? MessageSquare : Smartphone}
-        title={removing ? "Confirm it's you" : "Enter the code we texted"}
-        subtitle={viaSms ? `Sent to ${phoneHint || status.phone_hint}` : "Enter the current code from your authenticator app"}
+        icon={via === "sms" ? MessageSquare : via === "email" ? Mail : Smartphone}
+        title={removing ? "Confirm it's you" : via === "email" ? "Enter the code we emailed" : "Enter the code we texted"}
+        subtitle={subtitle}
         footer={footer}
       >
         <AuthError>{error}</AuthError>
@@ -193,13 +233,13 @@ export function MfaPage() {
             <CodeInput id="mfa-code" value={code} onChange={setCode} />
           </div>
           <SubmitButton busy={busy} busyLabel="Checking..." variant={removing ? "destructive" : undefined} disabled={busy || code.length < 6}>
-            {removing ? "Remove" : "Turn on text messages"}
+            {removing ? "Remove" : via === "email" ? "Turn on email codes" : "Turn on text messages"}
           </SubmitButton>
-          {viaSms && (
+          {resend && (
             <button
               type="button"
               disabled={busy}
-              onClick={step === "sms-code" ? sendPhoneCode : startRemoveSms}
+              onClick={resend}
               className="block w-full text-center text-sm font-medium text-primary hover:underline disabled:opacity-50"
             >
               Send a new code
@@ -241,6 +281,29 @@ export function MfaPage() {
             </Button>
           )}
         </Row>
+
+        {(status.email_available || status.email) && (
+          <Row
+            icon={Mail}
+            title="Email codes"
+            on={status.email}
+            detail={
+              status.email
+                ? `Codes are emailed to ${status.email_hint}.`
+                : "A code is emailed to you at sign-in. Simple, but your email account must be secure."
+            }
+          >
+            {status.email ? (
+              <Button size="sm" variant="ghost" onClick={startRemoveEmail} disabled={busy}>
+                Remove
+              </Button>
+            ) : (
+              <Button size="sm" onClick={startEmail} disabled={busy}>
+                Set up
+              </Button>
+            )}
+          </Row>
+        )}
 
         {(status.sms_available || status.sms) && (
           <Row

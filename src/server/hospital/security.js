@@ -6,7 +6,8 @@ import "server-only";
 // whose MFA enrolment is still outstanding is blocked from patient data, but
 // must always be able to reach the page that fixes it.
 import { defineAction, requireUser } from "@/server/action";
-import { sendEmail } from "@/server/mail";
+import { appUrl, sendEmail } from "@/server/mail";
+import { renderEmail } from "@/server/emailTemplate";
 import { resetUserMfa } from "@/server/auth/users";
 import { revokeAuthSession } from "@/server/auth/session";
 import { z } from "zod";
@@ -504,7 +505,16 @@ export const approveRecovery = defineAction({ method: "POST" })
     await sendEmail({
       to: target.user_email,
       subject: "Your HospitalOS two-factor authentication was reset",
-      body: `An administrator reset the two-factor authentication on your account at ${tenant?.name || "your facility"}.\n\nAll your sessions have ended. Sign in again and set up two-factor authentication again (authenticator app or text message).\n\nIf you did not ask for this, contact your facility administrator immediately.`,
+      ...renderEmail({
+        preheader: "An administrator reset your two-step verification. Sign in again to set it up.",
+        heading: "Your two-step verification was reset",
+        paragraphs: [
+          `An administrator at ${tenant?.name || "your facility"} reset the two-step verification on your account, and every session has been signed out.`,
+          "Sign in again and set up a new method: an authenticator app, email codes or text messages.",
+        ],
+        button: { label: "Sign in", url: appUrl("/login") },
+        note: "Didn't ask for this? Contact your facility administrator immediately.",
+      }),
     }).catch(() => {});
 
     return { ok: true, revoked };

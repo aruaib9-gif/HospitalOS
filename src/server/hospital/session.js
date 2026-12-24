@@ -1,6 +1,7 @@
 import "server-only";
 import { defineAction, requireUser } from "@/server/action";
-import { sendEmail } from "@/server/mail";
+import { appUrl, sendEmail } from "@/server/mail";
+import { renderEmail } from "@/server/emailTemplate";
 import { getSessionClaims } from "@/server/auth/session";
 import { z } from "zod";
 import {
@@ -180,7 +181,17 @@ export async function recordSignInFailureFor(db, rawEmail) {
       await sendEmail({
         to: profile.user_email,
         subject: "Your HospitalOS account was locked",
-        body: `There were ${attempts} failed sign-in attempts on your account, so it is locked for ${limits.minutes} minutes.\n\nIf this was not you, contact your facility administrator.`,
+        ...renderEmail({
+          preheader: `${attempts} failed sign-in attempts. Locked for ${limits.minutes} minutes.`,
+          heading: "Your account was locked",
+          paragraphs: [
+            `There were ${attempts} failed sign-in attempts on your account, so it is locked for ${limits.minutes} minutes to keep patient records safe.`,
+            "After that you can sign in again. Forgot your password? Reset it from the sign-in page.",
+          ],
+          details: [["Locked until", new Date(now + limits.minutes * 60_000).toUTCString().replace(" GMT", " UTC")]],
+          button: { label: "Reset my password", url: appUrl("/forgot-password") },
+          note: "Wasn't you? Someone may be trying to get into your account. Tell your facility administrator.",
+        }),
       }).catch(() => {});
     }
     await db.StaffProfile.update(profile.id, patch);
