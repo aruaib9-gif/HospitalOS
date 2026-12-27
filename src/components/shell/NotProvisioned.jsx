@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LogOut, ShieldQuestion } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import BrandMark from "@/components/shell/BrandMark";
@@ -16,6 +17,12 @@ export default function NotProvisioned({ workspace }) {
         HospitalOS denies access by default. A facility administrator must assign your clinical
         role before any patient record opens. Signed in as{" "}
         <span className="text-foreground">{workspace?.user?.email}</span>.
+      </p>
+      <p className="mt-3 text-[13px]">
+        Are you a patient?{" "}
+        <Link href="/portal" className="font-medium text-primary underline">
+          Open the patient portal
+        </Link>
       </p>
       <div className="mt-6 flex gap-2">
         <Button variant="outline" onClick={() => logout()}>

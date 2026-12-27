@@ -13,12 +13,18 @@ import * as credentials from "@/server/hospital/credentials";
 import * as dispensing from "@/server/hospital/dispensing";
 import * as encounters from "@/server/hospital/encounters";
 import * as finance from "@/server/hospital/finance";
+import * as flowAdmin from "@/server/hospital/flowAdmin";
+import * as flowBoard from "@/server/hospital/flowBoard";
+import * as flowPublic from "@/server/hospital/flowPublic";
+import * as flowRoom from "@/server/hospital/flowRoom";
 import * as imaging from "@/server/hospital/imaging";
 import * as imagingReporting from "@/server/hospital/imagingReporting";
 import * as lab from "@/server/hospital/lab";
 import * as labAlerts from "@/server/hospital/labAlerts";
 import * as org from "@/server/hospital/org";
+import * as packages from "@/server/hospital/packages";
 import * as patients from "@/server/hospital/patients";
+import * as paymentSetup from "@/server/hospital/paymentSetup";
 import * as platform from "@/server/hospital/platform";
 import * as platformAdmins from "@/server/hospital/platformAdmins";
 import * as prescribing from "@/server/hospital/prescribing";
@@ -32,6 +38,30 @@ import * as subscription from "@/server/hospital/subscription";
 import * as team from "@/server/hospital/team";
 import * as workforceSettings from "@/server/hospital/workforceSettings";
 import * as workspace from "@/server/hospital/workspace";
+import * as complaintDesk from "@/server/portal/complaintDesk";
+import * as correctionDesk from "@/server/portal/correctionDesk";
+import * as documentDesk from "@/server/portal/documentDesk";
+import * as messageDesk from "@/server/portal/messageDesk";
+import * as portalActivate from "@/server/portal/portalActivate";
+import * as portalBills from "@/server/portal/portalBills";
+import * as portalBooking from "@/server/portal/portalBooking";
+import * as portalDocuments from "@/server/portal/portalDocuments";
+import * as portalFeedback from "@/server/portal/portalFeedback";
+import * as portalMedicines from "@/server/portal/portalMedicines";
+import * as portalMessages from "@/server/portal/portalMessages";
+import * as portalPatient from "@/server/portal/portalPatient";
+import * as portalPay from "@/server/portal/portalPay";
+import * as portalProfile from "@/server/portal/portalProfile";
+import * as portalRequests from "@/server/portal/portalRequests";
+import * as portalResults from "@/server/portal/portalResults";
+import * as portalReview from "@/server/portal/portalReview";
+import * as portalStaff from "@/server/portal/portalStaff";
+import * as portalVisit from "@/server/portal/portalVisit";
+import * as releaseDesk from "@/server/portal/releaseDesk";
+import * as releaseRules from "@/server/portal/releaseRules";
+import * as repeatDesk from "@/server/portal/repeatDesk";
+import * as requestDesk from "@/server/portal/requestDesk";
+import * as serviceRules from "@/server/portal/serviceRules";
 
 export const modules = {
   "appointments": appointments,
@@ -47,12 +77,18 @@ export const modules = {
   "dispensing": dispensing,
   "encounters": encounters,
   "finance": finance,
+  "flowAdmin": flowAdmin,
+  "flowBoard": flowBoard,
+  "flowPublic": flowPublic,
+  "flowRoom": flowRoom,
   "imaging": imaging,
   "imagingReporting": imagingReporting,
   "lab": lab,
   "labAlerts": labAlerts,
   "org": org,
+  "packages": packages,
   "patients": patients,
+  "paymentSetup": paymentSetup,
   "platform": platform,
   "platformAdmins": platformAdmins,
   "prescribing": prescribing,
@@ -66,4 +102,28 @@ export const modules = {
   "team": team,
   "workforceSettings": workforceSettings,
   "workspace": workspace,
+  "complaintDesk": complaintDesk,
+  "correctionDesk": correctionDesk,
+  "documentDesk": documentDesk,
+  "messageDesk": messageDesk,
+  "portalActivate": portalActivate,
+  "portalBills": portalBills,
+  "portalBooking": portalBooking,
+  "portalDocuments": portalDocuments,
+  "portalFeedback": portalFeedback,
+  "portalMedicines": portalMedicines,
+  "portalMessages": portalMessages,
+  "portalPatient": portalPatient,
+  "portalPay": portalPay,
+  "portalProfile": portalProfile,
+  "portalRequests": portalRequests,
+  "portalResults": portalResults,
+  "portalReview": portalReview,
+  "portalStaff": portalStaff,
+  "portalVisit": portalVisit,
+  "releaseDesk": releaseDesk,
+  "releaseRules": releaseRules,
+  "repeatDesk": repeatDesk,
+  "requestDesk": requestDesk,
+  "serviceRules": serviceRules,
 };

@@ -201,7 +201,7 @@ export const signReport = defineAction({ method: "POST" })
 
 export const releaseReport = defineAction({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ reportId: z.string().min(1) }))
+  .validator(z.object({ reportId: z.string().min(1), wholeNormal: z.boolean().optional() }))
   .handler(async ({ data, context }) => {
     const { AccessError, authorize, denyForeign, notFound, requestMeta, writeAudit, licenceState, FINAL_STATES, REPORTABLE, auditOrder, decorate, loadOrder, notify, nowIso, patientsFor, randomToken, settingOf } = await import("@/server/hospital/imagingDependencies");
     const db = context.db;
@@ -246,6 +246,10 @@ export const releaseReport = defineAction({ method: "POST" })
       purpose: "report release",
       detail: `Report released to ${order.requested_by_name} (notice only, no clinical content sent)`,
     });
+    const { flowChanged } = await import("@/server/hospital/imagingDependencies");
+    await flowChanged(db, staff.tenant_id, order.patient_id);
+    const { resultFiled } = await import("@/server/portal/release");
+    await resultFiled(db, "imaging", updated, { confirmed: data.wholeNormal });
     return { report: released, order: updated };
   });
 
@@ -309,6 +313,10 @@ export const addReportAddendum = defineAction({ method: "POST" })
       purpose: "report addendum",
       detail: `Addendum added to report v${report.version}: ${data.reason}`,
     });
+    if (order.status === "released") {
+      const { resultFiled } = await import("@/server/portal/release");
+      await resultFiled(db, "imaging", order, { corrected: true });
+    }
     return { report: updated, addendum };
   });
 
@@ -338,6 +346,8 @@ export const markReportEnteredInError = defineAction({ method: "POST" })
       purpose: "report entered in error",
       detail: `Report marked entered in error. Reason: ${data.reason}. The report is retained, never deleted.`,
     });
+    const { withdrawRelease } = await import("@/server/portal/release");
+    await withdrawRelease(db, order);
     return updated;
   });
 

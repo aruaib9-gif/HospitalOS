@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAction } from "@/lib/rpc";
 import { toast } from "sonner";
 import { saveSchedule } from "@/lib/hospital/clinics";
+import { refreshSetup } from "@/lib/hospital/refresh";
 import {
   Dialog,
   DialogContent,
@@ -35,9 +36,7 @@ export default function ScheduleDialog({ clinics, clinicians, defaultClinicId, t
   const mutation = useMutation({
     mutationFn: (payload) => save({ data: payload }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["hos", "clinics"] });
-      queryClient.invalidateQueries({ queryKey: ["hos", "sessions"] });
-      queryClient.invalidateQueries({ queryKey: ["hos", "reception"] });
+      refreshSetup(queryClient);
       toast.success("Session added");
       setOpen(false);
     },
@@ -45,9 +44,15 @@ export default function ScheduleDialog({ clinics, clinicians, defaultClinicId, t
 
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
 
+  // Only doctors with published shifts in the clinic's department.
+  const departmentId = clinics.find((c) => c.id === form.clinicId)?.department_id;
+  const shiftsOf = (c) => c.rostered.filter((s) => s.department_id === departmentId);
+  const rostered = clinicians.filter((c) => shiftsOf(c).length > 0);
+  const chosen = rostered.find((c) => c.user_id === form.clinicianId);
+
   const submit = (event) => {
     event.preventDefault();
-    const clinician = clinicians.find((c) => c.user_id === form.clinicianId);
+    const clinician = chosen;
     if (!form.clinicId) return toast.error("Choose a clinic.");
     if (!clinician) return toast.error("Choose a clinician.");
     mutation.mutate({
@@ -95,7 +100,7 @@ export default function ScheduleDialog({ clinics, clinicians, defaultClinicId, t
                 onChange={set("clinicianId")}
               >
                 <option value="">Choose…</option>
-                {clinicians.map((c) => (
+                {rostered.map((c) => (
                   <option key={c.user_id} value={c.user_id}>
                     {c.name}
                   </option>
@@ -103,6 +108,14 @@ export default function ScheduleDialog({ clinics, clinicians, defaultClinicId, t
               </SelectField>
             </Field>
           </div>
+
+          <p className="text-[12px] text-muted-foreground">
+            {chosen
+              ? `Rostered: ${shiftsOf(chosen).map((s) => `${WEEKDAYS[s.weekday]} ${s.start} to ${s.end}`).join(", ")}.`
+              : rostered.length
+                ? "The session must fit inside the doctor's rostered shift."
+                : "No doctor has a published shift in this clinic's department yet. Publish the department's roster first."}
+          </p>
 
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Day">

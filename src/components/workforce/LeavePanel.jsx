@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAction } from "@/lib/rpc";
 import { toast } from "sonner";
+import { refreshSetup } from "@/lib/hospital/refresh";
 import { decideLeave, requestLeave } from "@/lib/hospital/requests";
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
@@ -39,9 +40,14 @@ export default function LeavePanel({ rows = [], canApprove, myStaffId }) {
 
   const decision = useMutation({
     mutationFn: (payload) => decide({ data: payload }),
-    onSuccess: () => {
-      refresh();
-      toast.success("Leave updated");
+    onSuccess: (result) => {
+      refreshSetup(queryClient);
+      const follow = [
+        result.to_move && `${result.to_move} booked patient(s) are now on Reception's list to move`,
+        result.shifts && `${result.shifts} rostered shift(s) need cover`,
+      ].filter(Boolean);
+      if (follow.length) toast.warning(`Leave approved. ${follow.join(", and ")}.`);
+      else toast.success("Leave updated");
     },
   });
 
@@ -77,7 +83,7 @@ export default function LeavePanel({ rows = [], canApprove, myStaffId }) {
           {create.isPending ? "Sending…" : "Request leave"}
         </Button>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
-          Approved leave blocks rostering for those dates. Your reason is visible only to the approver.
+          Approved leave blocks rostering and new clinic bookings for those dates. Your reason is visible only to the approver.
         </p>
       </div>
 
@@ -101,8 +107,8 @@ export default function LeavePanel({ rows = [], canApprove, myStaffId }) {
                   <Button size="sm" variant="ghost" onClick={() => decision.mutate({ id: row.id, decision: "declined" })}>Decline</Button>
                 </>
               )}
-              {row.staff_id === myStaffId && row.status === "requested" && (
-                <Button size="sm" variant="ghost" onClick={() => decision.mutate({ id: row.id, decision: "cancelled" })}>Cancel</Button>
+              {((row.staff_id === myStaffId && row.status === "requested") || ((canApprove || row.staff_id === myStaffId) && row.status === "approved")) && (
+                <Button size="sm" variant="ghost" disabled={decision.isPending} onClick={() => decision.mutate({ id: row.id, decision: "cancelled" })}>Cancel leave</Button>
               )}
             </div>
           </li>

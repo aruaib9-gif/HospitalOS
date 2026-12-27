@@ -77,19 +77,20 @@ function PendingLinks({ links }) {
   if (!links.length) return null;
 
   return (
-    <Panel title="Payment links awaiting the gateway" meta={`${links.length}`}>
+    <Panel title="Online payments awaiting the gateway" meta={`${links.length}`}>
       <ul className="divide-y divide-border">
         {links.map((link) => (
           <li key={link.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5">
             <div className="min-w-0 flex-1">
               <p className="font-mono text-[11px]">{link.reference}</p>
               <p className="text-[11px] text-muted-foreground">
-                {formatMoney(link.amount_kobo)} · created {formatDateTime(link.received_at)}
+                {formatMoney(link.amount_kobo)} · {link.source === "portal" ? `paid online by ${link.payer_name}, not confirmed by ${link.provider} yet` : "created"} {formatDateTime(link.returned_at || link.received_at)}
               </p>
             </div>
             <Button
               size="sm"
               variant="ghost"
+              className={link.source === "portal" ? "hidden" : ""}
               disabled={mutation.isPending}
               onClick={() => mutation.mutate(link.id)}
             >

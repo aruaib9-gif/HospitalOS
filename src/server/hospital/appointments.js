@@ -7,43 +7,19 @@ import { z } from "zod";
 import {
   AccessError,
   asList,
+  branchScope,
+  sharedScope,
   authorize,
   denyForeign,
   loadPatient,
   writeAudit,
 } from "@/server/hospital/access";
+import { bookedDuringLeave, doctorHours } from "@/server/hospital/availability";
+import { BOOKED, UPCOMING, dayBounds, lagosDay, onLeave, slotsFor, weekdayOf, whenText, workingSlots, worksAt } from "@/lib/hospital/bookingCore";
+import { ACTIVE_TICKET, issueTicket } from "@/server/hospital/checkin";
 import { ageFrom, patientName } from "@/lib/hospital/format";
-
-const LAGOS = "Africa/Lagos";
-const OFFSET_MIN = 60; // Nigeria keeps one offset all year: UTC+1, no DST.
-const ACTIVE_TICKET = ["waiting_triage", "triaged", "waiting_doctor", "called", "in_consultation"];
-const BOOKED = ["booked", "confirmed", "arrived"];
-
-export const lagosDay = (iso = new Date().toISOString()) =>
-  new Date(iso).toLocaleDateString("en-CA", { timeZone: LAGOS });
-
-export const dayBounds = (dateKey) => {
-  const [y, m, d] = dateKey.split("-").map(Number);
-  const start = new Date(Date.UTC(y, m - 1, d, 0, -OFFSET_MIN)).toISOString();
-  const end = new Date(new Date(start).getTime() + 86_400_000).toISOString();
-  return { start, end };
-};
-
-const weekdayOf = (dateKey) => new Date(`${dateKey}T00:00:00Z`).getUTCDay();
-
-export function slotsFor(schedule, dateKey) {
-  const [y, m, d] = dateKey.split("-").map(Number);
-  const [sh, sm] = String(schedule.start_time || "09:00").split(":").map(Number);
-  const [eh, em] = String(schedule.end_time || "13:00").split(":").map(Number);
-  const step = Number(schedule.slot_minutes) || 20;
-  const start = sh * 60 + sm;
-  const end = eh * 60 + em;
-  const out = [];
-  for (let minute = start; minute + step <= end; minute += step) {
-    out.push(new Date(Date.UTC(y, m - 1, d, 0, minute - OFFSET_MIN)).toISOString());
-  }
-  return out;
-}
+import { cancelReplaced, releaseSlot } from "@/server/portal/booking";
+import { sendToPatient } from "@/server/portal/message";
 
 async function loadClinic(db, staff, clinicId) {
   const clinic = await db.Clinic.get(clinicId).catch(() => null);
@@ -52,24 +28,11 @@ async function loadClinic(db, staff, clinicId) {
   return clinic;
 }
 
-async function heldOnAccount(db, tenantId, patientId) {
-  const rows = asList(
-    await db.Payment.filter(
-      { tenant_id: tenantId, patient_id: patientId },
-      { sort: "-received_at", limit: 200 },
-    ),
-  );
-  return rows.reduce((sum, p) => {
-    const amount = Number(p.amount_kobo) || 0;
-    if (p.type === "deposit") return sum + amount;
-    if (p.type === "settlement" && p.funding === "deposit") return sum - amount;
-    if (p.type === "refund" && p.funding === "deposit") return sum + amount;
-    return sum;
-  }, 0);
-}
+const hoursOn = (db, staff, clinic, schedules, date) =>
+  doctorHours(db, { tenantId: staff.tenant_id, clinic, clinicianIds: schedules.map((s) => s.clinician_id), from: date, to: date });
 
-const branchScope = (staff) =>
-  staff.branchIds ? { branch_id: { $in: staff.branchIds } } : {};
+const awayText = (hours, session, date) =>
+  `${session.clinician_name || "This doctor"} is ${onLeave(hours, session.clinician_id, date) ? "on leave" : "not on the published roster for this clinic's department"} on ${date}.`;
 
 export const getReceptionBoard = defineAction({ method: "GET" })
   .middleware([requireUser])
@@ -82,12 +45,9 @@ export const getReceptionBoard = defineAction({ method: "GET" })
     const { start, end } = dayBounds(date);
     const scope = { tenant_id: staff.tenant_id, ...branchScope(staff) };
 
-    const [clinics, schedules, appointments, tickets] = await Promise.all([
-      db.Clinic.filter({ ...scope, status: "active" }, { sort: "name", limit: 60 }),
-      db.DoctorSchedule.filter(
-        { ...scope, status: "active", weekday: weekdayOf(date) },
-        { sort: "start_time", limit: 100 },
-      ),
+    const [clinics, toMove, appointments, tickets] = await Promise.all([
+      db.Clinic.filter({ tenant_id: staff.tenant_id, ...sharedScope(staff), status: "active" }, { sort: "name", limit: 60 }),
+      bookedDuringLeave(db, { tenantId: staff.tenant_id, staff }),
       db.Appointment.filter(
         { ...scope, scheduled_at: { $gte: start, $lt: end } },
         { sort: "scheduled_at", limit: 200 },
@@ -98,14 +58,15 @@ export const getReceptionBoard = defineAction({ method: "GET" })
     const appointmentRows = asList(appointments);
     const ticketRows = asList(tickets);
 
-    const patientIds = [...appointmentRows.map((a) => a.patient_id), ...ticketRows.map((t) => t.patient_id)];
+    const moveRows = toMove.slice(0, 100);
+    const patientIds = [...appointmentRows.map((a) => a.patient_id), ...ticketRows.map((t) => t.patient_id), ...moveRows.map((a) => a.patient_id)];
     const unique = [...new Set(patientIds.filter(Boolean))];
     const patients = unique.length
       ? Object.fromEntries(
           asList(
             await db.Patient.filter(
               { tenant_id: staff.tenant_id, id: { $in: unique } },
-              { limit: 200 },
+              { limit: 500 },
             ),
           ).map((p) => [p.id, p]),
         )
@@ -126,7 +87,19 @@ export const getReceptionBoard = defineAction({ method: "GET" })
     return {
       date,
       clinics: asList(clinics),
-      schedules: asList(schedules),
+      to_move_count: toMove.length,
+      to_move: moveRows.map((a) => ({
+        id: a.id,
+        clinic_id: a.clinic_id,
+        clinic_name: a.clinic_name,
+        clinician_name: a.clinician_name || "The doctor",
+        scheduled_at: a.scheduled_at,
+        when: whenText(a.scheduled_at),
+        patient_id: a.patient_id,
+        patient_name: patientName(patients[a.patient_id]),
+        mrn: patients[a.patient_id]?.mrn || "",
+        phone: patients[a.patient_id]?.phone || "",
+      })),
       appointments: appointmentRows.map((a) => {
         const patient = patients[a.patient_id];
         return {
@@ -178,9 +151,13 @@ export const getClinicSessions = defineAction({ method: "GET" })
       ),
     );
 
+    const hours = await hoursOn(db, staff, clinic, schedules, data.date);
+    const open = schedules.filter((s) => workingSlots(hours, s, data.date).length);
+
     return {
       clinic: { id: clinic.id, name: clinic.name, code: clinic.code },
-      sessions: schedules.map((s) => ({
+      away: [...new Set(schedules.filter((s) => !open.includes(s)).map((s) => awayText(hours, s, data.date)))],
+      sessions: open.map((s) => ({
         clinician_id: s.clinician_id,
         clinician_name: s.clinician_name || "Clinician",
         start_time: s.start_time,
@@ -221,8 +198,13 @@ export const getSessionSlots = defineAction({ method: "GET" })
       return { slots: [], capacity: 0, booked: 0, session: null, message: "No session on that day." };
     }
 
-    const schedule = schedules[0];
-    const slots = slotsFor(schedule, data.date);
+    // A doctor can hold a morning and an afternoon session on the same day.
+    const hours = await hoursOn(db, staff, clinic, schedules, data.date);
+    const open = schedules.filter((s) => workingSlots(hours, s, data.date).length);
+    if (!open.length) {
+      return { slots: [], capacity: 0, booked: 0, session: null, message: awayText(hours, schedules[0], data.date) };
+    }
+    const slots = open.flatMap((s) => workingSlots(hours, s, data.date));
     const taken = asList(
       await db.Appointment.filter(
         {
@@ -238,13 +220,13 @@ export const getSessionSlots = defineAction({ method: "GET" })
 
     return {
       slots: slots.map((at) => ({ at, taken: taken.includes(at) })),
-      capacity: Number(schedule.capacity) || 0,
+      capacity: open.reduce((sum, s) => sum + (Number(s.capacity) || 0), 0),
       booked: taken.length,
       session: {
-        start_time: schedule.start_time,
-        end_time: schedule.end_time,
-        slot_minutes: schedule.slot_minutes,
-        clinician_name: schedule.clinician_name,
+        start_time: open[0].start_time,
+        end_time: open[open.length - 1].end_time,
+        slot_minutes: open[0].slot_minutes,
+        clinician_name: open[0].clinician_name,
       },
       message: "",
     };
@@ -260,6 +242,7 @@ export const bookAppointment = defineAction({ method: "POST" })
       scheduledAt: z.string().min(10).max(40),
       reason: z.string().max(200).optional(),
       overbookReason: z.string().max(200).optional(),
+      replacesId: z.string().max(60).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -268,6 +251,12 @@ export const bookAppointment = defineAction({ method: "POST" })
 
     const clinic = await loadClinic(db, staff, data.clinicId);
     const { patient } = await loadPatient(db, staff, data.patientId);
+    if (data.replacesId) {
+      const old = await db.Appointment.get(data.replacesId).catch(() => null);
+      if (!old || old.tenant_id !== staff.tenant_id || old.patient_id !== patient.id || !UPCOMING.includes(old.status)) {
+        throw new AccessError("The appointment you are moving is no longer open. Refresh the page.", "BAD_STATE", 400);
+      }
+    }
 
     const scheduled = new Date(data.scheduledAt);
     if (Number.isNaN(scheduled.getTime())) {
@@ -306,6 +295,15 @@ export const bookAppointment = defineAction({ method: "POST" })
       };
     }
 
+    const hours = await hoursOn(db, staff, clinic, [session], dateKey);
+    if (!worksAt(hours, session, scheduled.toISOString())) {
+      throw new AccessError(
+        workingSlots(hours, session, dateKey).length ? "That time is outside the doctor's rostered shift." : awayText(hours, session, dateKey),
+        "NOT_ROSTERED",
+        400,
+      );
+    }
+
     const slots = slotsFor(session, dateKey);
     const booked = asList(
       await db.Appointment.filter(
@@ -320,7 +318,7 @@ export const bookAppointment = defineAction({ method: "POST" })
       ),
     );
     const takenTimes = booked.map((a) => a.scheduled_at);
-    const free = slots.filter((s) => !takenTimes.includes(s));
+    const free = slots.filter((s) => !takenTimes.includes(s) && worksAt(hours, session, s));
     const nextFree = free.find((s) => s > scheduled.toISOString()) || free[0] || null;
 
     if (takenTimes.includes(scheduled.toISOString())) {
@@ -359,7 +357,7 @@ export const bookAppointment = defineAction({ method: "POST" })
 
     const appointment = await db.Appointment.create({
       tenant_id: staff.tenant_id,
-      branch_id: staff.branch_id || (staff.branchIds ? staff.branchIds[0] : ""),
+      branch_id: session.branch_id || clinic.branch_id || staff.branch_id || "",
       clinic_id: clinic.id,
       clinic_name: clinic.name,
       clinician_id: data.clinicianId,
@@ -387,6 +385,11 @@ export const bookAppointment = defineAction({ method: "POST" })
         appointment.overbook_reason ? ` (overbooked: ${appointment.overbook_reason})` : ""
       }`,
     });
+
+    if (data.replacesId) {
+      await cancelReplaced(db, { ...appointment, replaces_id: data.replacesId });
+      await sendToPatient(db, appointment, { category: "service", kind: "appointment_moved", text: `The hospital moved your appointment to ${whenText(appointment.scheduled_at)}. Call the hospital if this does not suit you.` });
+    }
 
     return { ok: true, appointment };
   });
@@ -432,6 +435,11 @@ export const setAppointmentStatus = defineAction({ method: "POST" })
       detail: `Appointment marked ${data.status.replace(/_/g, " ")}${data.reason ? `: ${data.reason}` : ""}`,
     });
 
+    if (data.status === "cancelled" && appointment.status !== "cancelled" && appointment.scheduled_at > new Date().toISOString()) {
+      await sendToPatient(db, appointment, { category: "service", kind: "appointment_cancelled", text: `The hospital cancelled the appointment on ${whenText(appointment.scheduled_at)}. Call the hospital or book again.` });
+      await releaseSlot(db, appointment);
+    }
+
     return updated;
   });
 
@@ -445,6 +453,7 @@ export const checkIn = defineAction({ method: "POST" })
       clinicId: z.string().optional(),
       clinicianId: z.string().optional(),
       clientRef: z.string().max(60).optional(),
+      templateKey: z.string().max(40).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -475,98 +484,5 @@ export const checkIn = defineAction({ method: "POST" })
 
     const clinic = await loadClinic(db, staff, clinicId);
     const { patient } = await loadPatient(db, staff, patientId);
-    const today = lagosDay();
-
-    const existing = asList(
-      await db.QueueTicket.filter(
-        {
-          tenant_id: staff.tenant_id,
-          patient_id: patient.id,
-          clinic_id: clinic.id,
-          queue_date: today,
-          status: { $in: ACTIVE_TICKET },
-        },
-        { limit: 1 },
-      ),
-    );
-    if (existing.length) {
-      return { existing: true, ticket: existing[0], encounter: null, prepay: null };
-    }
-
-    const branchId = appointment?.branch_id || staff.branch_id || (staff.branchIds ? staff.branchIds[0] : "");
-    const now = new Date().toISOString();
-
-    const encounter = await db.Encounter.create({
-      tenant_id: staff.tenant_id,
-      branch_id: branchId,
-      patient_id: patient.id,
-      encounter_number: `OPD-${Date.now().toString(36).toUpperCase()}`,
-      type: "opd",
-      department: clinic.name,
-      clinician_id: appointment?.clinician_id || data.clinicianId || "",
-      clinician_name: appointment?.clinician_name || "",
-      status: "waiting",
-      triage: "routine",
-      chief_complaint: appointment?.reason || "",
-      started_at: now,
-    });
-
-    const issued = await db.QueueTicket.count({
-      tenant_id: staff.tenant_id,
-      clinic_id: clinic.id,
-      queue_date: today,
-    });
-    const sequence = issued + 1;
-    const ticketNumber = `${(clinic.code || "OPD").toUpperCase()}-${String(sequence).padStart(3, "0")}`;
-
-    const ticket = await db.QueueTicket.create({
-      tenant_id: staff.tenant_id,
-      branch_id: branchId,
-      clinic_id: clinic.id,
-      clinic_name: clinic.name,
-      clinic_code: (clinic.code || "OPD").toUpperCase(),
-      patient_id: patient.id,
-      encounter_id: encounter.id,
-      appointment_id: appointment?.id || "",
-      ticket_number: ticketNumber,
-      queue_date: today,
-      sequence,
-      priority_level: 4,
-      priority_label: "green",
-      status: "waiting_triage",
-      chief_complaint: appointment?.reason || "",
-      checked_in_at: now,
-      checked_in_by_name: staff.full_name,
-      client_ref: data.clientRef || "",
-    });
-
-    if (appointment) {
-      await db.Appointment.update(appointment.id, {
-        status: "arrived",
-        arrived_at: now,
-        queue_ticket_id: ticket.id,
-        encounter_id: encounter.id,
-      });
-    }
-
-    await writeAudit(db, staff, {
-      action: "create",
-      resourceType: "QueueTicket",
-      resourceId: ticket.id,
-      patientId: patient.id,
-      patientMrn: patient.mrn || "",
-      purpose: "check-in",
-      detail: `${ticketNumber} issued at ${clinic.name}${appointment ? " from a booked appointment" : " as a walk-in"}`,
-    });
-
-    // Step 8 hook: the payer check happens here, but never blocks triage.
-    const held = await heldOnAccount(db, staff.tenant_id, patient.id);
-    const prepay = {
-      payer_type: patient.payer_type || "self_pay",
-      hmo_name: patient.hmo_name || "",
-      deposit_balance_kobo: held,
-      needs_prepayment: (patient.payer_type || "self_pay") === "self_pay" && held <= 0,
-    };
-
-    return { existing: false, ticket, encounter, prepay };
+    return issueTicket(db, staff, { patient, clinic, appointment, clinicianId: data.clinicianId, clientRef: data.clientRef, templateKey: data.templateKey });
   });

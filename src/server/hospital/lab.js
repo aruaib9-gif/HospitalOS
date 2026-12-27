@@ -13,6 +13,7 @@ import {
   AccessError,
   CLINICAL_ROLES,
   asList,
+  branchScope,
   authorize,
   denyForeign,
   loadEncounter,
@@ -27,14 +28,14 @@ import {
 import { ageFrom, patientName } from "@/lib/hospital/format";
 import { licenceState } from "@/server/hospital/consult-rules";
 import { postCharges, reverseChargesForSource } from "@/server/hospital/charges";
+import { flowChanged } from "@/server/hospital/flow";
+import { resultFiled, withdrawRelease } from "@/server/portal/release";
 
 const OPEN = ["ordered", "rejected"];
 const ON_BENCH = ["received", "in_progress"];
 const RELEASED = ["released"];
 const AMENDABLE = ["validated", "released"];
 
-const branchScope = (staff) =>
-  staff.branchIds ? { branch_id: { $in: staff.branchIds } } : {};
 
 // ---------------------------------------------------------------------------
 // Catalogue
@@ -306,6 +307,7 @@ export const orderLabTests = defineAction({ method: "POST" })
       });
     }
 
+    await flowChanged(db, staff.tenant_id, patient.id);
     return { orders, invoice_id: charge.invoice?.id || "" };
   });
 
@@ -346,6 +348,7 @@ export const cancelLabOrder = defineAction({ method: "POST" })
         reversal.reversed ? ` — ${reversal.reversed} charge reversed` : ""
       }`,
     });
+    await flowChanged(db, staff.tenant_id, order.patient_id);
 
     return updated;
   });
@@ -548,6 +551,7 @@ export const collectSample = defineAction({ method: "POST" })
       }`,
     });
 
+    await flowChanged(db, staff.tenant_id, patient.id);
     return sample;
   });
 
@@ -636,6 +640,7 @@ export const receiveSample = defineAction({ method: "POST" })
       purpose: "specimen receipt",
       detail: `Sample ${sample.barcode} rejected: ${reason}`,
     });
+    await flowChanged(db, staff.tenant_id, sample.patient_id);
     return { status: "rejected" };
   });
 
@@ -895,7 +900,7 @@ export const validateResult = defineAction({ method: "POST" })
 
 export const releaseResult = defineAction({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ orderId: z.string().min(1) }))
+  .validator(z.object({ orderId: z.string().min(1), wholeNormal: z.boolean().optional() }))
   .handler(async ({ data, context }) => {
     const db = context.db;
     const { staff, tenant } = await authorize(db, context.user, { action: "result.release" });
@@ -959,6 +964,9 @@ export const releaseResult = defineAction({ method: "POST" })
         order.result_flag
       })${alert ? `. Critical alert raised for ${order.ordered_by_name}` : ""}`,
     });
+    await flowChanged(db, staff.tenant_id, order.patient_id);
+
+    await resultFiled(db, "lab", updated, { confirmed: data.wholeNormal });
 
     return { order: updated, alert };
   });
@@ -1084,6 +1092,7 @@ export const correctResult = defineAction({ method: "POST" })
       purpose: "diagnostics correction",
       detail: `v${version}: ${order.result_value} → ${data.value} ${unit}. Reason: ${data.reason}. Ordering clinician re-notified.`,
     });
+    if (order.status === "released") await resultFiled(db, "lab", updated, { corrected: true });
 
     return updated;
   });
@@ -1124,6 +1133,7 @@ export const markEnteredInError = defineAction({ method: "POST" })
       purpose: "diagnostics correction",
       detail: `Marked entered in error: ${data.reason}. The released version is retained and visible.`,
     });
+    await withdrawRelease(db, order);
 
     return updated;
   });

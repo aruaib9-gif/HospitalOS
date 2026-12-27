@@ -9,6 +9,7 @@ import { z } from "zod";
 import {
   AccessError,
   asList,
+  branchScope,
   authorize,
   denyForeign,
   writeAudit,
@@ -23,7 +24,6 @@ import {
 // Above this value an adjustment needs a second approver.
 export const ADJUST_APPROVAL_KOBO = 5_000_000;
 
-const branchScope = (staff) => (staff.branchIds ? { branch_id: { $in: staff.branchIds } } : {});
 
 const daysAhead = (days) =>
   new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);

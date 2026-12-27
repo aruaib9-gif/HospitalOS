@@ -1,17 +1,24 @@
 import Panel from "@/components/ui-kit/Panel";
 import StatusPill from "@/components/ui-kit/StatusPill";
 
-// The two inbound payment endpoints do different jobs and are deliberately
-// separate. Each is listed here with its own path, body contract and signing
+// Each provider calls its own address. Each is listed here with its own path, body contract and signing
 // secret so an operator can never register one in place of the other.
 const ENDPOINTS = [
   {
     id: "subscription",
-    title: "Subscription payments",
+    title: "Paystack",
     path: "/api/public-routes/paystack-webhook",
     secret: "PAYSTACK_SECRET_KEY",
     body: "Raw Paystack event, signed with the x-paystack-signature header.",
-    handles: "charge.success on a facility's platform subscription.",
+    handles: "Patient payments from the portal, and facility subscriptions.",
+  },
+  {
+    id: "flutterwave",
+    title: "Flutterwave",
+    path: "/api/public-routes/flutterwave-webhook",
+    secret: "FLUTTERWAVE_WEBHOOK_HASH",
+    body: "Use the same value as the secret hash in Flutterwave. Also needs FLUTTERWAVE_SECRET_KEY. Turn webhook retries on.",
+    handles: "Patient payments from the portal.",
   },
   {
     id: "invoice",
@@ -25,11 +32,10 @@ const ENDPOINTS = [
 
 export default function IntegrationEndpointsPanel() {
   return (
-    <Panel title="Payment webhooks" meta="2 endpoints" bodyClassName="divide-y divide-border">
+    <Panel title="Payment webhooks" meta="3 endpoints" bodyClassName="divide-y divide-border">
       <p className="px-5 py-3 text-[11.5px] leading-relaxed text-muted-foreground">
-        These are not interchangeable. A provider that allows one webhook URL per account
-        (Paystack does) should point it at subscription payments; invoice links then need a
-        provider that can send the normalised body below.
+        Put each address into that provider&apos;s own dashboard. A payment is recorded only when
+        the provider calls it.
       </p>
       {ENDPOINTS.map((endpoint) => (
         <div key={endpoint.id} className="space-y-1.5 px-5 py-3.5">
@@ -47,7 +53,7 @@ export default function IntegrationEndpointsPanel() {
       ))}
       <p className="px-5 py-3 text-[11px] leading-relaxed text-muted-foreground">
         Secret values live in Secrets, never in the app. If a secret is unset the endpoint
-        answers 503 rather than accepting an unsigned event.
+        refuses every event rather than accepting an unsigned one.
       </p>
     </Panel>
   );

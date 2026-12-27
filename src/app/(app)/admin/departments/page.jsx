@@ -14,6 +14,7 @@ import Field, { inputClass } from "@/components/ui-kit/Field";
 import StatusPill from "@/components/ui-kit/StatusPill";
 import { useOrg } from "@/lib/hospital/queries";
 import { saveDepartment } from "@/lib/hospital/org";
+import { refreshSetup } from "@/lib/hospital/refresh";
 import SelectField from "@/components/ui/select-field";
 
 
@@ -37,7 +38,7 @@ function DepartmentsPage() {
     setBusy(true);
     try {
       await save({ data: { ...form, id: form.id || undefined } });
-      await queryClient.invalidateQueries({ queryKey: ["hos", "org"] });
+      await refreshSetup(queryClient);
       toast.success(form.id ? "Department updated." : "Department created.");
       setForm(EMPTY);
     } catch (err) {
@@ -52,7 +53,7 @@ function DepartmentsPage() {
       <PageHeader
         eyebrow="Facility administration"
         title="Departments"
-        description="Departments group staff and encounters. A department with no branch applies to the whole facility."
+        description="The one list used by staff, clinics, rosters and rooms. A department with no branch applies to the whole facility."
       />
 
       <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
@@ -85,6 +86,14 @@ function DepartmentsPage() {
                 ))}
               </SelectField>
             </Field>
+            {form.id && (
+              <Field label="Status">
+                <SelectField className={inputClass} value={form.status} onChange={set("status")}>
+                  <option value="active">Active</option>
+                  <option value="inactive">Closed</option>
+                </SelectField>
+              </Field>
+            )}
             <div className="flex items-center gap-2 pt-1">
               <Button type="submit" disabled={busy}>
                 {busy ? "Saving..." : form.id ? "Save department" : "Add department"}
@@ -115,6 +124,7 @@ function DepartmentsPage() {
                       {dept.name}
                       <span className="font-mono text-[10px] text-muted-foreground">{dept.code}</span>
                       <StatusPill tone={dept.kind === "clinical" ? "success" : "neutral"}>{dept.kind}</StatusPill>
+                      {dept.status === "inactive" && <StatusPill tone="warning">closed</StatusPill>}
                     </p>
                     <p className="truncate text-[11.5px] text-muted-foreground">
                       {branches.find((b) => b.id === dept.branch_id)?.name || "All branches"}

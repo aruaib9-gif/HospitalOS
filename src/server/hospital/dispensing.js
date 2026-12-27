@@ -10,6 +10,7 @@ import { assertLicensed } from "@/server/hospital/workforce";
 import {
   AccessError,
   asList,
+  branchScope,
   authorize,
   denyForeign,
   loadPatient,
@@ -22,9 +23,10 @@ import {
   stockOnHandByCode,
   todayISO,
 } from "@/server/hospital/pharmacy";
+import { flowChanged } from "@/server/hospital/flow";
+import { repeatMoved } from "@/server/portal/repeat";
 import { patientName } from "@/lib/hospital/format";
 
-const branchScope = (staff) => (staff.branchIds ? { branch_id: { $in: staff.branchIds } } : {});
 
 async function patientsById(db, tenantId, ids) {
   const unique = [...new Set((ids || []).filter(Boolean))];
@@ -321,6 +323,8 @@ async function applyDispense(db, staff, dispense, order, { witness }) {
     }${witness ? ` · countersigned by ${witness}` : ""}`,
   });
 
+  await flowChanged(db, staff.tenant_id, order.patient_id);
+  await repeatMoved(db, order, "collected");
   return { dispense: updatedDispense, order: updatedOrder, owed };
 }
 

@@ -8,6 +8,7 @@ import {
   loadPatient,
   writeAudit,
 } from "@/server/hospital/access";
+import { createPatientRecord } from "@/server/hospital/patientCreate";
 
 const registerSchema = z.object({
   given_name: z.string().min(1).max(80),
@@ -106,31 +107,7 @@ export const createPatient = defineAction({ method: "POST" })
     const db = context.db;
     const { staff, tenant, actor } = await authorize(db, context.user, { action: "patient.register" });
 
-    const seq = tenant.mrn_seq || 1;
-    const mrn = `${tenant.mrn_prefix || "MRN"}/${new Date().getUTCFullYear()}/${String(seq).padStart(5, "0")}`;
-    const branchId = staff.branch_id || (actor.branchIds ? actor.branchIds[0] : "");
-
-    const patient = await db.Patient.create({
-      ...data,
-      tenant_id: staff.tenant_id,
-      branch_id: branchId || "",
-      mrn,
-      status: "active",
-      restricted: !!data.restricted,
-    });
-
-    await db.Tenant.update(tenant.id, { mrn_seq: seq + 1 });
-    await writeAudit(db, staff, {
-      action: "create",
-      resourceType: "Patient",
-      resourceId: patient.id,
-      patientId: patient.id,
-      patientMrn: mrn,
-      detail: `Registered patient ${mrn}`,
-      purpose: "registration",
-    });
-
-    return patient;
+    return createPatientRecord(db, { staff, tenant, actor }, data);
   });
 
 export const getPatient = defineAction({ method: "GET" })

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAction } from "@/lib/rpc";
 import { toast } from "sonner";
+import { refreshSetup } from "@/lib/hospital/refresh";
 import { UserPlus, Users } from "lucide-react";
 import PageHeader from "@/components/ui-kit/PageHeader";
 import Panel from "@/components/ui-kit/Panel";
@@ -47,7 +48,7 @@ function StaffPage() {
     setBusy(true);
     try {
       await invite({ data: form });
-      await queryClient.invalidateQueries({ queryKey: ["hos", "team"] });
+      await refreshSetup(queryClient);
       toast.success("Invitation sent. They claim the role on first sign-in.");
       setForm({ ...EMPTY, role_key: form.role_key, branch_id: form.branch_id });
     } catch (err) {

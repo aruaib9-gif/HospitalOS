@@ -4,7 +4,9 @@ import {
   Activity,
   FileText,
   FlaskConical,
+  MessageSquare,
   Paperclip,
+  PenLine,
   Stethoscope,
 } from "lucide-react";
 import { formatDateTime } from "@/lib/hospital/format";
@@ -16,6 +18,8 @@ const KIND = {
   note: { icon: FileText, label: "Note", tone: "success" },
   result: { icon: FlaskConical, label: "Result", tone: "info" },
   document: { icon: Paperclip, label: "Document", tone: "neutral" },
+  communication: { icon: MessageSquare, label: "Communication", tone: "info" },
+  amendment: { icon: PenLine, label: "Correction", tone: "warning" },
   diagnosis: { icon: Activity, label: "Diagnosis", tone: "warning" },
 };
 
@@ -49,6 +53,7 @@ export default function Timeline({ items }) {
                 {item.subtitle || "—"}
                 {item.meta ? ` · ${item.meta}` : ""}
               </span>
+              {item.body && <span className="mt-1 block whitespace-pre-wrap break-words text-[12.5px] leading-relaxed">{item.body}</span>}
             </span>
             <span className="shrink-0 font-mono text-[10px] text-muted-foreground tnum">
               {formatDateTime(item.at)}

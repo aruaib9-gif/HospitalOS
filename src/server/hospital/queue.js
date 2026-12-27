@@ -7,11 +7,14 @@ import { z } from "zod";
 import {
   AccessError,
   asList,
+  branchScope,
+  sharedScope,
   authorize,
   denyForeign,
   writeAudit,
 } from "@/server/hospital/access";
 import { ageFrom, patientName } from "@/lib/hospital/format";
+import { claimStep, flowChanged } from "@/server/hospital/flow";
 import { assessTriage, urgencyFor, vitalSummary } from "@/lib/hospital/triage";
 
 const LAGOS = "Africa/Lagos";
@@ -27,8 +30,6 @@ const minutesBetween = (fromIso, toIso = new Date().toISOString()) => {
   return Math.max(0, Math.round((new Date(toIso).getTime() - from) / 60_000));
 };
 
-const branchScope = (staff) =>
-  staff.branchIds ? { branch_id: { $in: staff.branchIds } } : {};
 
 async function patientsById(db, tenantId, ids) {
   const unique = [...new Set((ids || []).filter(Boolean))];
@@ -249,6 +250,7 @@ export const recordTriage = defineAction({ method: "POST" })
       }${patient.restricted ? " — restricted record" : ""}`,
     });
 
+    await flowChanged(db, staff.tenant_id, ticket.patient_id);
     return { assessment, ticket: updated, duplicate: false };
   });
 
@@ -341,7 +343,7 @@ export const getDoctorQueue = defineAction({ method: "GET" })
       breach_minutes: WAIT_BREACH_MINUTES,
       clinics: asList(
         await db.Clinic.filter(
-          { tenant_id: staff.tenant_id, ...branchScope(staff), status: "active" },
+          { tenant_id: staff.tenant_id, ...sharedScope(staff), status: "active" },
           { sort: "name", limit: 60 },
         ),
       ),
@@ -384,12 +386,41 @@ export const callNext = defineAction({ method: "POST" })
       );
     });
 
-    const next = waiting[0];
-    const updated = await db.QueueTicket.update(next.id, {
-      status: "called",
-      called_at: new Date().toISOString(),
-      called_by_name: staff.full_name,
-    });
+    // Same lock as the room panel, so this queue and a consulting room can never
+    // call one patient twice. A room this doctor has open is used for the call.
+    const [stepRows, journeyRows, roomRows] = await Promise.all([
+      db.JourneyStep.filter({ tenant_id: staff.tenant_id, journey_date: today, key: "consult" }, { limit: 1000 }),
+      db.VisitJourney.filter({ tenant_id: staff.tenant_id, journey_date: today, status: "active" }, { limit: 1000 }),
+      db.ServicePoint.filter({ tenant_id: staff.tenant_id, current_staff_id: staff.user_id, is_active: true }, { limit: 1 }),
+    ]);
+    const steps = asList(stepRows);
+    const journeys = asList(journeyRows);
+    const room = asList(roomRows)[0];
+    if (room && (room.current_step_id || room.status !== "open")) {
+      throw new AccessError(
+        room.status === "paused" ? "Your room is paused. Resume it in My room first." : "Finish with the patient in My room first.",
+        "ROOM_BUSY",
+        400,
+      );
+    }
+    let next = null;
+    for (const ticket of waiting) {
+      const journey = journeys.find((j) => j.queue_ticket_id === ticket.id);
+      if (journey) {
+        const step = steps.find((s) => s.journey_id === journey.id);
+        if (step?.state === "ready" && (await claimStep(db, staff, { journey, step, point: room }))) next = ticket;
+      } else {
+        const won = await db.QueueTicket.updateMany(
+          { id: ticket.id, status: "waiting_doctor" },
+          { $set: { status: "called", called_at: new Date().toISOString(), called_by_name: staff.full_name } },
+        );
+        if (won.updated) next = ticket;
+      }
+      if (next) break;
+    }
+    if (!next) return { alreadyCalled: false, ticket: null };
+    const updated = await db.QueueTicket.get(next.id);
+    await flowChanged(db, staff.tenant_id, next.patient_id);
 
     await writeAudit(db, staff, {
       action: "update",
@@ -475,6 +506,7 @@ export const setQueueStatus = defineAction({ method: "POST" })
       }${data.reason ? `: ${data.reason}` : ""}`,
     });
 
+    await flowChanged(db, staff.tenant_id, ticket.patient_id);
     return updated;
   });
 

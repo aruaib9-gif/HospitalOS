@@ -10,7 +10,9 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "gen:clients": "node scripts/generate-clients.mjs",
-    "db:indexes": "node scripts/create-indexes.mjs"
+    "db:indexes": "node scripts/create-indexes.mjs",
+    "migrate:departments": "node scripts/migrate-departments.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.3",
@@ -49,6 +51,7 @@
     "embla-carousel-react": "^8.5.2",
     "input-otp": "^1.4.2",
     "jose": "^6.3.1",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.475.0",
     "mongodb": "^7.10.1",
     "next": "^16.5.3",

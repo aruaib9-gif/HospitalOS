@@ -1,15 +1,11 @@
-// Gateway webhook for payment links.
-//
-// The only thing that marks a linked invoice paid. It verifies an HMAC-SHA256
-// signature over the raw body with the shared secret, and is idempotent on the
-// gateway's event id: a repeated delivery changes nothing and returns 200.
+// Webhook for payment links sent through another gateway, in a plain shape:
+// event_id, reference, amount_kobo, status. Signed with HMAC-SHA256 over the
+// raw body. Recording the money is shared with the other gateways.
 
 import { getDb } from "@/server/db/store";
+import { failCharge, settleCharge } from "@/server/hospital/settle";
 
-async function nextReceipt(db, tenantId, branchId) {
-  const count = await db.Payment.count({ tenant_id: tenantId, branch_id: branchId || "" });
-  return `RCP-${String(count + 1).padStart(6, "0")}`;
-}
+const PAID = ["successful", "success", "verified", "paid"];
 
 async function validSignature(secret, rawBody, signature) {
   if (!signature) return false;
@@ -65,107 +61,10 @@ export async function POST(request) {
 
   const db = getDb();
 
-  // Idempotency: the same event is accepted once and only once.
-  const seen = await db.GatewayPayment.filter(
-    { event_id: eventId },
-    { limit: 1 },
-  );
-  if ((seen?.items || seen || []).length) {
-    return json({ received: true, status: "duplicate" });
-  }
-
-  const links = await db.GatewayPayment.filter(
-    { reference, status: "pending" },
-    { limit: 1 },
-  );
-  const link = (links?.items || links || [])[0];
-  if (!link) {
-    return json({ received: true, status: "no_open_link" });
-  }
-
-  const amount = Number(payload.amount_kobo) || 0;
-  const succeeded = ["successful", "success", "verified", "paid"].includes(
-    String(payload.status || "").toLowerCase(),
-  );
-
-  if (!succeeded) {
-    await db.GatewayPayment.update(link.id, {
-      status: "rejected",
-      event_id: eventId,
-      processed_at: new Date().toISOString(),
-      note: `Gateway reported ${payload.status || "failure"}`,
-    });
+  if (!PAID.includes(String(payload.status || "").toLowerCase())) {
+    await failCharge(db, { reference });
     return json({ received: true, status: "rejected" });
   }
-
-  if (amount !== Number(link.amount_kobo)) {
-    await db.GatewayPayment.update(link.id, {
-      status: "rejected",
-      event_id: eventId,
-      processed_at: new Date().toISOString(),
-      note: `Amount mismatch: gateway ${amount}, link ${link.amount_kobo}`,
-    });
-    return json({ received: true, status: "amount_mismatch" });
-  }
-
-  const invoice = await db.Invoice.get(link.invoice_id).catch(() => null);
-  if (!invoice || invoice.status === "void") {
-    await db.GatewayPayment.update(link.id, {
-      status: "rejected",
-      event_id: eventId,
-      processed_at: new Date().toISOString(),
-      note: "Invoice is no longer payable",
-    });
-    return json({ received: true, status: "invoice_closed" });
-  }
-
-  const branchId = invoice.branch_id || link.branch_id || "";
-  const receipt = await nextReceipt(db, link.tenant_id, branchId);
-  const payment = await db.Payment.create({
-    tenant_id: link.tenant_id,
-    branch_id: branchId,
-    patient_id: invoice.patient_id,
-    invoice_id: invoice.id,
-    receipt_number: receipt,
-    type: "settlement",
-    funding: "payment_link",
-    amount_kobo: amount,
-    currency: "NGN",
-    reference,
-    note: `Verified by ${link.provider || "gateway"} webhook`,
-    received_by_id: "",
-    received_by_name: `${link.provider || "Gateway"} (verified)`,
-    received_at: new Date().toISOString(),
-    status: "verified",
-    gateway_event_id: eventId,
-  });
-
-  const paid = Math.min(
-    Number(invoice.total_kobo),
-    Number(invoice.paid_kobo) + amount,
-  );
-  await db.Invoice.update(invoice.id, {
-    paid_kobo: paid,
-    balance_kobo: Math.max(0, Number(invoice.total_kobo) - paid),
-    status: paid >= Number(invoice.total_kobo) ? "paid" : "part_paid",
-  });
-
-  const charges = await db.Charge.filter(
-    { tenant_id: link.tenant_id, invoice_id: invoice.id, status: "billed" },
-    { limit: 60 },
-  );
-  for (const charge of (charges?.items || charges || [])) {
-    await db.Charge.update(charge.id, { status: "paid" });
-  }
-
-  await db.GatewayPayment.update(link.id, {
-    status: "verified",
-    event_id: eventId,
-    payload_digest: raw.length.toString(36),
-    processed_at: new Date().toISOString(),
-    payment_id: payment.id,
-    note: `Receipt ${receipt}`,
-  });
-
-  return json({ received: true, status: "verified", receipt });
+  const result = await settleCharge(db, { reference, event_id: eventId, amount_kobo: Math.round(Number(payload.amount_kobo) || 0), currency: payload.currency || "NGN" });
+  return json({ received: true, status: result.status, receipt: result.receipt }, result.status === "busy" ? 409 : 200);
 }

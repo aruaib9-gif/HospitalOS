@@ -16,6 +16,7 @@ import ResultTrend from "@/components/lab/ResultTrend";
 import AlertRow from "@/components/lab/AlertRow";
 import CorrectionDialog from "@/components/lab/CorrectionDialog";
 import CancelOrderDialog from "@/components/lab/CancelOrderDialog";
+import ReleasePanel from "@/components/portal-desk/ReleasePanel";
 import { recordLabPrint } from "@/lib/hospital/lab";
 import { FLAG_LABEL, FLAG_TONE } from "@/lib/hospital/labReference";
 import { formatDateTime } from "@/lib/hospital/format";
@@ -148,6 +149,10 @@ function OrderPage() {
 
       <div className="mt-5">
         <LabReport order={order} patient={patient} results={results} lab={lab} />
+      </div>
+
+      <div className="no-print mt-4">
+        <ReleasePanel orderId={orderId} />
       </div>
 
       <div className="no-print mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">

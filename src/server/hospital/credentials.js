@@ -55,7 +55,7 @@ export const getCredentialingDashboard = defineAction({ method: "GET" })
     const [profiles, roles, units, bodies, setting] = await Promise.all([
       db.StaffProfile.filter({ tenant_id: staff.tenant_id }, { sort: "full_name", limit: 300 }),
       staffRoleMap(db, staff.tenant_id),
-      db.Unit.filter({ tenant_id: staff.tenant_id }, { limit: 60 }),
+      db.Department.filter({ tenant_id: staff.tenant_id }, { limit: 100 }),
       db.ProfessionalBody.filter({ tenant_id: staff.tenant_id }, { limit: 40 }),
       workforceSetting(db, staff.tenant_id),
     ]);
@@ -175,7 +175,7 @@ export const getStaffCredentials = defineAction({ method: "GET" })
       db.CredentialDocument.filter({ tenant_id: staff.tenant_id, staff_id: person.id }, { sort: "-uploaded_at", limit: 60 }),
       db.VerificationEvent.filter({ tenant_id: staff.tenant_id, staff_id: person.id }, { sort: "-at", limit: 60 }),
       staffRoleMap(db, staff.tenant_id),
-      db.Unit.filter({ tenant_id: staff.tenant_id }, { limit: 60 }),
+      db.Department.filter({ tenant_id: staff.tenant_id }, { limit: 100 }),
       db.ProfessionalBody.filter({ tenant_id: staff.tenant_id, is_active: true }, { limit: 40 }),
       workforceSetting(db, staff.tenant_id),
     ]);

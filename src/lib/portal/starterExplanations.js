@@ -1,0 +1,27 @@
+// Draft wording to save clinicians typing. A patient never sees any of it until
+// a doctor at the hospital has read it and approved it.
+export const STARTER_EXPLANATIONS = {
+  "lab:58410-2": { what: "Counts the different cells in your blood. It helps to find infection, anaemia and bleeding problems." },
+  "lab:718-7": { what: "Haemoglobin carries oxygen around your body.", low: "A low level is called anaemia. It can make you tired or short of breath.", high: "A high level can happen if you smoke, live high up, or have not drunk enough water." },
+  "lab:4544-3": { what: "Shows how much of your blood is made of red cells.", low: "A low level can mean anaemia.", high: "A high level can happen when you have not drunk enough water." },
+  "lab:6690-2": { what: "White cells fight infection.", low: "A low count can follow some infections and medicines.", high: "A high count often means your body is fighting an infection." },
+  "lab:777-3": { what: "Platelets help your blood to clot.", low: "A low count can make you bruise or bleed more easily.", high: "A high count can follow infection, bleeding or low iron." },
+  "lab:30341-2": { what: "A general sign of swelling or infection in the body. It does not show the cause.", high: "A high level can have many causes, some of them minor." },
+  "lab:2339-0": { what: "The sugar in your blood at the time of the test.", low: "Low sugar can make you shaky, sweaty or confused.", high: "High sugar can be a sign of diabetes. One test is not enough to be sure." },
+  "lab:1558-6": { what: "The sugar in your blood after a night without food.", low: "Low sugar can make you shaky, sweaty or confused.", high: "High sugar can be a sign of diabetes. Your doctor may repeat the test." },
+  "lab:2160-0": { what: "Shows how well your kidneys clean your blood.", high: "A high level can mean your kidneys are working less well. It can also follow not drinking enough.", low: "A low level is common in people with less muscle." },
+  "lab:3094-0": { what: "A waste product your kidneys remove.", high: "A high level can follow not drinking enough, or kidney problems.", low: "A low level is often not a concern." },
+  "lab:2823-3": { what: "Potassium is a salt that your heart and muscles need.", low: "A low level can follow vomiting, diarrhoea or some medicines.", high: "A high level can affect your heartbeat. It can be linked to kidney problems or medicines." },
+  "lab:2951-2": { what: "Sodium is a salt that controls the water in your body.", low: "A low level can follow vomiting, diarrhoea or some medicines.", high: "A high level often means your body needs more water." },
+  "lab:17861-6": { what: "Calcium keeps your bones, nerves and muscles working.", low: "A low level can be linked to low vitamin D.", high: "A high level has several causes and needs follow-up." },
+  "lab:1742-6": { what: "Shows how your liver is doing.", high: "A high level means the liver is irritated. Infection, alcohol and some medicines can do this." },
+  "lab:1920-8": { what: "Found in the liver and muscles. It is read together with other liver tests.", high: "A high level can come from the liver or from a muscle strain." },
+  "lab:1975-2": { what: "A yellow waste product that the liver removes.", high: "A high level can make your eyes or skin look yellow." },
+  "lab:2093-3": { what: "A fat in your blood.", high: "Over many years, a high level raises the risk of heart disease and stroke. Food, exercise and medicine can lower it." },
+  "lab:2571-8": { what: "A fat in your blood that rises after you eat.", high: "A high level can be linked to food, alcohol, weight or diabetes." },
+  "lab:1988-5": { what: "Rises when there is infection or swelling in the body.", high: "A high level shows that something is going on, but not where." },
+  "lab:94500-6": { what: "A quick test for malaria from a drop of blood." },
+  "lab:32700-7": { what: "Looks for malaria parasites under a microscope." },
+  "lab:24357-6": { what: "A quick check of your urine for signs of infection, sugar, blood or protein." },
+  "lab:625-4": { what: "Looks at your stool under a microscope for germs, worms and blood." },
+};

@@ -120,7 +120,7 @@ function CredentialProfile() {
         }
       >
         {certifications.length === 0 ? (
-          <Empty title="No certifications recorded" hint="Units that require a certification — ICU needing ACLS, for example — will not roster this person until it is added." />
+          <Empty title="No certifications recorded" hint="Departments that require a certification — ICU needing ACLS, for example — will not roster this person until it is added." />
         ) : (
           <ul className="divide-y divide-border">
             {certifications.map((cert) => (

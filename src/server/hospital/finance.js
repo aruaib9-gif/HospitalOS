@@ -8,6 +8,7 @@ import {
   asList,
   authorize,
   writeAudit,
+  branchScope,
 } from "@/server/hospital/access";
 import {
   ensureBillingSeed,
@@ -15,8 +16,9 @@ import {
   safePatient,
 } from "@/server/hospital/charges";
 
+import { flowChanged } from "@/server/hospital/flow";
+
 const MAX_KOBO = 100_000_000_000;
-const branchScope = (staff) => (staff.branchIds ? { branch_id: { $in: staff.branchIds } } : {});
 
 async function patientsById(db, tenantId, ids) {
   const unique = [...new Set((ids || []).filter(Boolean))];
@@ -276,6 +278,7 @@ export const applyDiscount = defineAction({ method: "POST" })
       purpose: "discount",
       detail: `${calc.percent}% discount applied to ${invoice.invoice_number}. Reason: ${data.reason}`,
     });
+    await flowChanged(db, staff.tenant_id, invoice.patient_id);
     return { invoice: applied, pending: false };
   });
 
@@ -354,6 +357,7 @@ export const decideDiscount = defineAction({ method: "POST" })
       purpose: "discount decision",
       detail: `${calc.percent}% discount approved on ${invoice.invoice_number}`,
     });
+    await flowChanged(db, staff.tenant_id, invoice.patient_id);
     return approved;
   });
 

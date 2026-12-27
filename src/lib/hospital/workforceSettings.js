@@ -3,7 +3,7 @@
 import { action } from "@/lib/rpc";
 
 export const getWorkforceSettings = action("workforceSettings", "getWorkforceSettings");
-export const saveUnit = action("workforceSettings", "saveUnit");
+export const saveDepartmentRoster = action("workforceSettings", "saveDepartmentRoster");
 export const saveShiftTemplate = action("workforceSettings", "saveShiftTemplate");
 export const saveStaffingRequirement = action("workforceSettings", "saveStaffingRequirement");
 export const saveWorkforceSetting = action("workforceSettings", "saveWorkforceSetting");

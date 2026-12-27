@@ -5,7 +5,7 @@ import Empty from "@/components/ui-kit/Empty";
 const HEADERS = [
   "Staff",
   "Role",
-  "Unit",
+  "Department",
   "Shifts",
   "Rostered hours",
   "Actual hours",

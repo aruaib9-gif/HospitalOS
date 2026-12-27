@@ -23,8 +23,8 @@ function RosterListPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Rostering"
-        title="Unit rosters"
-        description="Draft, check against the licence and fatigue rules, then publish. Staff see a published roster immediately in My next shifts."
+        title="Department rosters"
+        description="Draft, check against the licence and fatigue rules, then publish. Clinic sessions can only be booked during published shifts."
         actions={
           data?.canEdit ? (
             <Button onClick={() => setCreating(true)} disabled={!data?.units?.length}>
@@ -36,10 +36,16 @@ function RosterListPage() {
 
       <ErrorNote error={error} />
 
-      {data && (!data.templates.length || !data.requirements.length) && (
+      {data && !data.canEdit && (
+        <p className="text-[12px] text-muted-foreground">
+          To build a roster you need the Medical director or Head of nursing role, or to be set as head of a department in Workforce setup. Publishing needs one of those two roles.
+        </p>
+      )}
+
+      {data && (!data.units.length || !data.templates.length || !data.requirements.length) && (
         <div className="rounded-xl border border-[hsl(var(--warning))]/30 bg-[hsl(var(--warning))]/[0.06] px-4 py-3">
           <p className="text-[12px] leading-relaxed text-foreground">
-            Set up the unit&apos;s shift templates and minimum staffing first — the roster is checked against them.
+            {data.units.length ? "Set up each department's shift templates and minimum staffing first. The roster is checked against them." : "Add your departments first, then their shift templates."}
           </p>
           <Link href="/workforce/settings" className="mt-1 inline-block text-[11.5px] font-medium text-primary hover:underline">
             Open workforce setup
@@ -51,7 +57,7 @@ function RosterListPage() {
         {isLoading ? (
           <p className="px-5 py-8 text-center text-[12px] text-muted-foreground">Loading rosters…</p>
         ) : !data?.rosters?.length ? (
-          <Empty icon={CalendarRange} title="No roster yet" hint="Create a four-week draft for a unit, let auto-suggest fill it, then check the gaps." />
+          <Empty icon={CalendarRange} title="No roster yet" hint="Create a four-week draft for a department, let auto-suggest fill it, then check the gaps." />
         ) : (
           <ul className="divide-y divide-border">
             {data.rosters.map((roster) => (
@@ -78,7 +84,7 @@ function RosterListPage() {
         )}
       </Panel>
 
-      {creating && <NewRosterDialog units={data.units} onClose={() => setCreating(false)} />}
+      {creating && <NewRosterDialog units={data.units.filter((u) => u.can_edit)} onClose={() => setCreating(false)} />}
     </div>
   );
 }

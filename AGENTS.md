@@ -10,15 +10,18 @@ HospitalOS is a **Next.js 16** app (App Router, React 19, plain JavaScript — n
 
 - JavaScript/JSX only: no `.ts`/`.tsx` files and no type annotations.
 - Pages live in `src/app/(app)/` (signed-in, rendered inside `AppShell`) or `src/app/(auth)/`
-  (full-screen auth pages). Signed-in pages are client components (`"use client"`); the session is
+  (full-screen auth pages). Patients use `src/app/(portal)/portal/`; pages opened without signing in are in `src/app/(public)/`. Signed-in pages are client components (`"use client"`); the session is
   resolved in the browser, so nothing personal is rendered into server HTML.
 - Business logic lives in `src/server/hospital/*.js` as actions built with `defineAction` from
   `src/server/action.js`. After adding, renaming or removing an action, run `npm run gen:clients`
   to regenerate `src/lib/hospital/<module>.js` and `src/server/registry.js` — never edit those
-  generated files by hand.
+  generated files by hand. `src/server/portal/*.js` works the same way, with clients in `src/lib/portal/`.
+  Both share one registry, so a module name must be unique across the two folders.
+- Pure rules (`src/lib/hospital/*Core.js`, `src/lib/portal/*Core.js`) hold no database code and are tested in `tests/`.
 - Data access goes through `context.db` (`src/server/db/store.js`): `db.<Entity>.filter(query, { sort, limit })`,
   `list`, `get` (throws 404), `create`, `bulkCreate`, `update`, `updateMany`, `delete`, `deleteMany`,
-  `count`, `aggregate({ groupBy })`. Queries are MongoDB filters. Records carry a string `id` plus
+  `count`, `aggregate({ groupBy, sum, avg })`, `page` (returns `{ items, has_more, next_cursor }`), `bulkUpdate`.
+  Default field values are in `src/server/db/defaults.js`, indexes in `src/server/db/indexes.js`. Queries are MongoDB filters. Records carry a string `id` plus
   `created_date` / `updated_date`.
 - Anything under `src/server/` is server-only (`import "server-only"`). Browser code imports the
   generated clients from `src/lib/hospital/`, never `src/server/`.
@@ -32,6 +35,10 @@ HospitalOS is a **Next.js 16** app (App Router, React 19, plain JavaScript — n
   `context.user` (`{ id, email, full_name, mfa_enabled }`). Then authorize with
   `authorize(context.db, context.user, { action })` from `src/server/hospital/access.js` and check
   the records belong to the caller's tenant/branch before reading or changing them.
+- Portal actions start with `loadPortal`, name a person only through `requirePerson`, and audit with `auditPortal`
+  (`src/server/portal/portal.js`). A patient must never learn that another record exists. See `docs/patient-portal.md`.
+- Only `src/server/hospital/settle.js`, called by a verified webhook, turns an online payment into a receipt.
+- Routes under `src/app/api/cron/` must check `CRON_SECRET` through `src/server/cron.js`.
 - Validate every input with zod (`.validator(...)`), bounding strings and arrays with `.max()`.
 - Secrets come from environment variables (`process.env.X`) in server code only. Never prefix a
   secret with `NEXT_PUBLIC_`.
@@ -53,7 +60,8 @@ HospitalOS is a **Next.js 16** app (App Router, React 19, plain JavaScript — n
 
 ## Working notes
 
-- `npm run dev` for development, `npm run build` to check the production build, `npm run lint` before finishing.
+- `npm run dev` for development, `npm run build` to check the production build, `npm run lint` and
+  `npm test` before finishing.
 - Server and first client render must match: read `window`, `document` and storage only in effects
   and handlers, and format dates and numbers with an explicit locale and time zone.
 

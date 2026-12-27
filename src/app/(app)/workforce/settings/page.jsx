@@ -3,7 +3,7 @@
 import PageHeader from "@/components/ui-kit/PageHeader";
 import Panel from "@/components/ui-kit/Panel";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
-import UnitPanel from "@/components/workforce/UnitPanel";
+import DepartmentRosterPanel from "@/components/workforce/DepartmentRosterPanel";
 import ShiftPanel from "@/components/workforce/ShiftPanel";
 import FatiguePanel from "@/components/workforce/FatiguePanel";
 import HolidayPanel from "@/components/workforce/HolidayPanel";
@@ -17,17 +17,17 @@ function WorkforceSettingsPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Workforce setup"
-        title="Units, shifts & rules"
-        description="Everything the roster is checked against lives here: the units, their shift patterns, the minimum staffing and skill mix, the fatigue limits and the public holidays."
+        title="Departments, shifts & rules"
+        description="Everything the roster is checked against lives here: each department's needs, shift patterns, the minimum staffing and skill mix, the fatigue limits and the public holidays."
       />
       <ErrorNote error={error} />
 
-      {isLoading ? (
+      {error && !data ? null : isLoading ? (
         <p className="py-10 text-center text-[12px] text-muted-foreground">Loading setup…</p>
       ) : (
         <div className="space-y-5">
-          <Panel title="Units" meta={`${data.units.length}`}>
-            <UnitPanel units={data.units} staff={data.staff} />
+          <Panel title="Departments" meta={`${data.units.length}`}>
+            <DepartmentRosterPanel departments={data.units} staff={data.staff} />
           </Panel>
 
           <Panel title="Shift patterns & minimum staffing">

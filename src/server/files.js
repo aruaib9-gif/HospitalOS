@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { GridFSBucket } from "mongodb";
 import { getMongoDb } from "@/server/db/mongo";
+import { signToken } from "@/server/auth/session";
 import { getDb } from "@/server/db/store";
 
 // Private file storage in MongoDB GridFS (bucket "uploads"). A stored file is referenced by a
@@ -64,4 +65,24 @@ export async function canRead(fileDoc, user) {
 export async function openDownload(id) {
   const store = await bucket();
   return store.openDownloadStream(id);
+}
+
+// A link that opens one file for a few minutes. Checks nothing: the caller must already have
+// decided that this person may open it.
+export async function signedFileUrl(uri, seconds = 120) {
+  const id = fileIdFromUri(uri);
+  if (!id || !(await findFile(id))) throw Object.assign(new Error("File not found."), { status: 404, code: "NOT_FOUND" });
+  const token = await signToken({ sub: id, purpose: "file" }, `${seconds}s`);
+  return `/api/files/${id}?token=${encodeURIComponent(token)}`;
+}
+
+export async function readFileBytes(id) {
+  const chunks = [];
+  for await (const chunk of await openDownload(id)) chunks.push(chunk);
+  return new Uint8Array(Buffer.concat(chunks));
+}
+
+// Lets a facility's staff open a file its patient sent.
+export async function shareFileWithTenant(id, tenantId) {
+  await (await getMongoDb()).collection("uploads.files").updateOne({ _id: id }, { $addToSet: { "metadata.tenant_ids": tenantId } });
 }

@@ -42,6 +42,7 @@ function receiptHtml({ width, facilityName, payment, patientName, mrn, invoiceNu
     <tr><td>Receipt</td><td class="r">${esc(payment.receipt_number)}</td></tr>
     <tr><td>Date</td><td class="r">${esc(formatDateTime(payment.received_at))}</td></tr>
     <tr><td>Patient</td><td class="r">${esc(patientName)}</td></tr>
+    ${payment.payer_name ? `<tr><td>Paid by</td><td class="r">${esc(payment.payer_name)}</td></tr>` : ""}
     <tr><td>MRN</td><td class="r">${esc(mrn)}</td></tr>
     ${invoiceNumber ? `<tr><td>Invoice</td><td class="r">${esc(invoiceNumber)}</td></tr>` : ""}
     <tr><td>Method</td><td class="r">${esc(String(payment.funding || "").replace(/_/g, " "))}</td></tr>

@@ -13,7 +13,9 @@ import {
   deactivateStaff,
   reactivateStaff,
   revokeAssignment,
+  updateStaff,
 } from "@/lib/hospital/team";
+import { refreshSetup } from "@/lib/hospital/refresh";
 import SelectField from "@/components/ui/select-field";
 
 const STATUS_TONE = { active: "success", invited: "warning", locked: "danger", deactivated: "neutral" };
@@ -28,7 +30,8 @@ export default function StaffRow({ member, branches, departments, roles }) {
   const [branchId, setBranchId] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["hos", "team"] });
+  const update = useAction(updateStaff);
+  const refresh = () => refreshSetup(queryClient);
 
   async function run(fn, payload, message) {
     setBusy(true);
@@ -146,8 +149,26 @@ export default function StaffRow({ member, branches, departments, roles }) {
         >
           Assign
         </Button>
-        {departments.length > 0 && <span className="text-[10.5px] text-muted-foreground">Branch scope applies immediately.</span>}
       </div>
+
+      {departments.length > 0 && (
+        <label className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
+          Department
+          <SelectField
+            value={member.department_id}
+            disabled={busy}
+            onChange={(event) => run(update, { staff_id: member.id, home_unit_id: event.target.value }, "Department saved.")}
+            className={`${inputClass} h-8 w-auto py-1`}
+          >
+            <option value="">Not set</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </SelectField>
+        </label>
+      )}
     </li>
   );
 }

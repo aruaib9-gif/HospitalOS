@@ -25,6 +25,8 @@ import {
   resolveEntitlement,
 } from "@/lib/hospital/entitlement";
 
+import { cached } from "@/server/hospital/cache";
+
 export const PLATFORM_TENANT = "PLATFORM";
 export const BREAK_GLASS_MINUTES = 60;
 export const LOCK_ATTEMPTS = 5;
@@ -188,17 +190,22 @@ async function resolvePermissions(db, tenantId, roleKeys) {
 
   let rows = [];
   try {
-    rows = asList(await db.Role.filter({ key: { $in: roleKeys } }, { limit: 20 }));
+    // Role definitions change rarely; who holds a role is still read every time.
+    rows = await cached(`roles:${[...roleKeys].sort().join()}`, 30, async () =>
+      asList(await db.Role.filter({ key: { $in: roleKeys } }, { limit: 20 })),
+    );
   } catch {
     rows = [];
   }
 
   let overrides = [];
   try {
-    overrides = asList(
-      await db.RolePermission.filter(
-        { tenant_id: tenantId, role_key: { $in: roleKeys } },
-        { limit: 200 },
+    overrides = await cached(`overrides:${tenantId}:${[...roleKeys].sort().join()}`, 30, async () =>
+      asList(
+        await db.RolePermission.filter(
+          { tenant_id: tenantId, role_key: { $in: roleKeys } },
+          { limit: 200 },
+        ),
       ),
     );
   } catch {
@@ -258,6 +265,19 @@ export async function ensureRbacSeed(db) {
 // ---------------------------------------------------------------------------
 // Actor
 // ---------------------------------------------------------------------------
+
+// Records of the branches a person works in. Nobody limited = everything.
+export const branchScope = (staff) => (staff.branchIds ? { branch_id: { $in: staff.branchIds } } : {});
+
+// The same, plus records with no branch, which belong to every branch.
+export const sharedScope = (staff) => (staff.branchIds ? { branch_id: { $in: [...staff.branchIds, ""] } } : {});
+
+// Someone with access to all branches still works somewhere. When the facility
+// has one branch it is that one, so nothing they create is left without a branch.
+async function onlyBranch(db, tenantId) {
+  const branches = await cached(`only-branch:${tenantId}`, 60, async () => asList(await db.Branch.filter({ tenant_id: tenantId, status: "active" }, { limit: 2 })).map((b) => b.id));
+  return branches.length === 1 ? branches[0] : "";
+}
 
 function staffView(staff, primaryRole, assignments, branchIds) {
   return {
@@ -425,6 +445,7 @@ export async function loadActor(db, user, opts = {}) {
     "";
 
   const staffOut = staffView(staff, primary, assignments, branchIds);
+  if (!staffOut.branch_id && !isPlatform) staffOut.branch_id = branchIds?.[0] || (await onlyBranch(db, staff.tenant_id));
 
   const actor = {
     user,
@@ -460,8 +481,12 @@ function actionsFor(opts) {
   throw new AccessError("No permission specified for this operation.", "BAD_REQUEST", 400);
 }
 
+// opts.live: for read-only screens that reload on every queue event. The caller's
+// staff profile and roles may then be up to 15 seconds old, so a deactivated
+// account loses such a screen within 15 seconds. Never use it for a write.
 export async function authorize(db, user, opts = {}) {
-  const actor = await loadActor(db, user, { tenantId: opts.tenantId });
+  const load = () => loadActor(db, user, { tenantId: opts.tenantId });
+  const actor = opts.live ? await cached(`actor:${user.id}`, 15, load, Boolean) : await load();
   if (!actor) {
     throw new AccessError(
       "Your account is not attached to a facility. Ask your facility administrator to invite you.",
@@ -504,7 +529,10 @@ export async function authorize(db, user, opts = {}) {
     }
   }
 
-  const entitlement = tenant ? await resolveEntitlement(db, tenant) : null;
+  // "Unmanaged" is also what a failed read looks like, so it is never held.
+  const entitlement = tenant
+    ? await cached(`plan:${tenant.id}`, 30, () => resolveEntitlement(db, tenant), (e) => e.managed)
+    : null;
 
   for (const action of actions) {
     // Step 3 — entitlement. Two separate questions: does the plan include the

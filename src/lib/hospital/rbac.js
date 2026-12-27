@@ -68,6 +68,19 @@ export const PERMISSION_CATALOG = [
   { key: "queue.call", label: "Call the next patient", group: "clinical", module: "opd", is_clinical: true },
   { key: "queue.manage", label: "Manage the queue", group: "clinical", module: "opd", is_clinical: true },
   { key: "clinic.manage", label: "Manage clinics and sessions", group: "administration", module: "opd", is_clinical: false },
+  // Patient flow: rooms, journeys and waiting times
+  { key: "flow.room", label: "Work a service room and call patients", group: "clinical", module: "opd", is_clinical: true },
+  { key: "flow.board", label: "Open the patient journey board", group: "clinical", module: "opd", is_clinical: true },
+  { key: "flow.supervise", label: "Nurse in charge: watch waits and change urgency", group: "clinical", module: "opd", is_clinical: true },
+  { key: "flow.configure", label: "Set up rooms, waiting screens and queue rules", group: "administration", module: "opd", is_clinical: false },
+  { key: "flow.report", label: "Read patient flow reports", group: "administration", module: "opd", is_clinical: false },
+  // Patient portal access
+  { key: "portal.invite", label: "Invite patients to the portal and add carers", group: "records", module: "records", is_clinical: false },
+  { key: "portal.manage", label: "Suspend portal access and record legal authority", group: "records", module: "records", is_clinical: false },
+  { key: "portal.configure", label: "Set patient portal rules", group: "administration", module: "records", is_clinical: false },
+  { key: "message.handle", label: "Answer patient messages for your team", group: "records", module: "records", is_clinical: false },
+  { key: "complaint.manage", label: "Handle complaints and read visit feedback", group: "administration", module: "records", is_clinical: false },
+  { key: "datarequest.manage", label: "Handle patients' data requests", group: "privacy", module: "records", is_clinical: false },
   // Privacy
   { key: "breakglass.invoke", label: "Invoke break-glass", group: "privacy", module: "records", is_clinical: true },
   { key: "breakglass.review", label: "Review break-glass access", group: "privacy", module: "audit", is_clinical: false },
@@ -113,14 +126,14 @@ export const PERMISSION_CATALOG = [
   { key: "credential.view", label: "Read licences and certificates", group: "workforce", module: "", is_clinical: false },
   { key: "credential.manage", label: "Add and edit licence records", group: "workforce", module: "", is_clinical: false },
   { key: "credential.verify", label: "Verify a licence against the regulator", group: "workforce", module: "", is_clinical: false },
-  { key: "roster.view", label: "View unit rosters", group: "workforce", module: "", is_clinical: false },
+  { key: "roster.view", label: "View department rosters", group: "workforce", module: "", is_clinical: false },
   { key: "roster.edit", label: "Build and change a roster", group: "workforce", module: "", is_clinical: false },
   { key: "roster.publish", label: "Publish a roster", group: "workforce", module: "", is_clinical: false },
   { key: "roster.override", label: "Override a licence or staffing block", group: "workforce", module: "", is_clinical: false },
   { key: "leave.approve", label: "Approve leave and swaps", group: "workforce", module: "", is_clinical: false },
   { key: "swap.approve", label: "Approve a shift swap", group: "workforce", module: "", is_clinical: false },
   { key: "attendance.manage", label: "Review attendance and overtime", group: "workforce", module: "", is_clinical: false },
-  { key: "workforce.settings", label: "Configure units, shifts and fatigue rules", group: "workforce", module: "", is_clinical: false },
+  { key: "workforce.settings", label: "Configure department rosters, shifts and fatigue rules", group: "workforce", module: "", is_clinical: false },
 ];
 
 export const PERMISSION_MAP = Object.fromEntries(PERMISSION_CATALOG.map((p) => [p.key, p]));
@@ -338,6 +351,36 @@ export const ROLE_SEED = [
     permissions: ["audit.read", "audit.export", "breakglass.review", "patient_data.export"],
   },
 ];
+
+// Patient flow, kept in one table so who works a room, who sees the board and
+// who may raise urgency can be read at a glance.
+const FLOW_GRANTS = {
+  doctor: ["flow.room"],
+  nurse: ["flow.room", "flow.board", "flow.supervise"],
+  head_of_nursing: ["flow.board", "flow.supervise", "flow.report"],
+  medical_director: ["flow.board", "flow.supervise", "flow.report"],
+  records_officer: ["flow.room", "flow.board"],
+  lab_scientist: ["flow.room"],
+  radiographer: ["flow.room"],
+  sonographer: ["flow.room"],
+  pharmacist: ["flow.room"],
+  pharmacy_manager: ["flow.room"],
+  pharmacy_technician: ["flow.room"],
+  cashier: ["flow.room"],
+  billing_officer: ["flow.room"],
+  hospital_admin: ["flow.configure", "flow.report"],
+};
+const PORTAL_GRANTS = {
+  records_officer: ["portal.invite", "portal.manage", "message.handle", "datarequest.manage"],
+  nurse: ["portal.invite", "message.handle"],
+  medical_director: ["portal.invite", "portal.manage", "message.handle", "complaint.manage"],
+  hospital_admin: ["portal.configure", "message.handle", "complaint.manage", "datarequest.manage"],
+  privacy_officer: ["message.handle", "datarequest.manage"],
+  head_of_nursing: ["message.handle", "complaint.manage"],
+  // Which conversations each of them sees depends on their message team.
+  ...Object.fromEntries(["doctor", "pharmacist", "pharmacy_manager", "lab_scientist", "radiographer", "radiology_manager", "billing_officer", "cashier", "finance_manager"].map((key) => [key, ["message.handle"]])),
+};
+for (const role of ROLE_SEED) role.permissions.push(...(FLOW_GRANTS[role.key] || []), ...(PORTAL_GRANTS[role.key] || []));
 
 export const ROLE_MAP = Object.fromEntries(ROLE_SEED.map((r) => [r.key, r]));
 

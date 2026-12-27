@@ -1,11 +1,12 @@
 import { errorResponse, isAction, runAction } from "@/server/action";
+import { nudgeJobs } from "@/server/jobs";
 import { modules } from "@/server/registry";
 import { assertSameOrigin, clientIp, rateLimit } from "@/server/security";
 
 // POST /api/hospital/<module>/<action>  body: { "data": { ... } }
 //
-// Serves every action exported by src/server/hospital/<module>.js. The browser calls these
-// through the generated clients in src/lib/hospital/<module>.js (see src/lib/rpc.js).
+// Serves every action exported by src/server/hospital/ and src/server/portal/. The browser calls
+// these through the generated clients in src/lib/hospital/ and src/lib/portal/ (see src/lib/rpc.js).
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +22,13 @@ export async function POST(request, { params }) {
 
   try {
     assertSameOrigin(request);
-    await rateLimit(`api:ip:${clientIp(request)}`, { limit: Number(process.env.API_RATE_LIMIT_PER_MINUTE) || 600, windowSeconds: 60 });
+    // Per address, and a whole hospital can share one: its queue screens alone ask every few seconds.
+    await rateLimit(`api:ip:${clientIp(request)}`, { limit: Number(process.env.API_RATE_LIMIT_PER_MINUTE) || 3000, windowSeconds: 60 });
   } catch (err) {
     return errorResponse(err);
   }
+
+  nudgeJobs();
 
   let body = {};
   try {

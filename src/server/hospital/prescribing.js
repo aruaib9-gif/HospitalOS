@@ -22,7 +22,9 @@ import {
   licenceState,
   raiseCharge,
 } from "@/server/hospital/pharmacy";
+import { flowChanged } from "@/server/hospital/flow";
 import { INTERACTION_SOURCE, ORDER_SETS } from "@/lib/hospital/formulary";
+import { repeatMoved } from "@/server/portal/repeat";
 
 export const getFormulary = defineAction({ method: "GET" })
   .middleware([requireUser])
@@ -70,6 +72,7 @@ const prescribeSchema = z.object({
   indication: z.string().max(160).optional(),
   instructions: z.string().max(300).optional(),
   overrideReason: z.string().max(300).optional(),
+  repeatable: z.boolean().optional(),
   sign: z.boolean().optional(),
 });
 
@@ -173,6 +176,7 @@ export const prescribeDrug = defineAction({ method: "POST" })
       indication: data.indication || "",
       instructions: data.instructions || "",
       is_controlled: !!medication.is_controlled,
+      repeatable: !!data.repeatable && !medication.is_controlled,
       weight_kg: evaluation.weightKg || undefined,
       mg_per_kg: evaluation.mgPerKg || undefined,
       daily_mg: evaluation.dailyMg || undefined,
@@ -226,6 +230,7 @@ export const prescribeDrug = defineAction({ method: "POST" })
       }${sign ? "" : " (draft)"}`,
     });
 
+    await flowChanged(db, staff.tenant_id, patient.id);
     return {
       requiresOverride: false,
       alerts: evaluation.alerts,
@@ -334,6 +339,7 @@ export const signPrescription = defineAction({ method: "POST" })
       detail: `${order.drug_name} signed${interruptive.length ? ` · override: ${data.overrideReason.trim()}` : ""}`,
     });
 
+    await flowChanged(db, staff.tenant_id, patient.id);
     return { requiresOverride: false, order: updated };
   });
 
@@ -365,7 +371,9 @@ export const stopPrescription = defineAction({ method: "POST" })
       purpose: "prescribing",
       detail: `${order.drug_name} stopped. Reason: ${data.reason}`,
     });
+    await repeatMoved(db, order, "declined");
 
+    await flowChanged(db, staff.tenant_id, order.patient_id);
     return updated;
   });
 
@@ -401,7 +409,9 @@ export const cancelPrescription = defineAction({ method: "POST" })
       purpose: "prescribing",
       detail: `${order.drug_name} cancelled. Reason: ${data.reason}`,
     });
+    await repeatMoved(db, order, "declined");
 
+    await flowChanged(db, staff.tenant_id, order.patient_id);
     return updated;
   });
 
@@ -451,6 +461,8 @@ export const reviewPrescription = defineAction({ method: "POST" })
       purpose: "pharmacy review",
       detail: `${order.drug_name}: ${data.action}${data.note ? ` — ${data.note}` : ""}`,
     });
+    if (data.action === "reject") await repeatMoved(db, order, "declined");
 
+    await flowChanged(db, staff.tenant_id, order.patient_id);
     return updated;
   });

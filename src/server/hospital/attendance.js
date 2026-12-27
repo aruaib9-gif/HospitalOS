@@ -4,6 +4,7 @@ import "server-only";
 import { defineAction, requireUser } from "@/server/action";
 import { z } from "zod";
 import { AccessError, asList, authorize, loadActor, writeAudit } from "@/server/hospital/access";
+import { LIVE_SHIFT } from "@/server/hospital/availability";
 import {
   datesBetween,
   isWeekendDate,
@@ -27,7 +28,7 @@ async function myAssignmentToday(db, tenantId, staffId) {
   const today = todayStr();
   const rows = asList(
     await db.RosterAssignment.filter(
-      { tenant_id: tenantId, staff_id: staffId, date: today, status: "published" },
+      { tenant_id: tenantId, staff_id: staffId, date: today, status: { $in: LIVE_SHIFT } },
       { limit: 10 },
     ),
   );
@@ -44,11 +45,11 @@ export const getAttendanceBoard = defineAction({ method: "GET" })
 
     const [assignments, events, units, setting] = await Promise.all([
       db.RosterAssignment.filter(
-        { tenant_id: staff.tenant_id, date, status: "published" },
+        { tenant_id: staff.tenant_id, date, status: { $in: LIVE_SHIFT } },
         { limit: 400 },
       ),
       db.AttendanceEvent.filter({ tenant_id: staff.tenant_id, date }, { sort: "at", limit: 600 }),
-      db.Unit.filter({ tenant_id: staff.tenant_id, is_active: true }, { limit: 60 }),
+      db.Department.filter({ tenant_id: staff.tenant_id, status: "active" }, { sort: "name", limit: 100 }),
       workforceSetting(db, staff.tenant_id),
     ]);
 
@@ -117,8 +118,8 @@ export const clockIn = defineAction({ method: "POST" })
     const me = actor.staff;
     const tenantId = actor.tenantId;
 
-    const unit = await db.Unit.get(data.unitId).catch(() => null);
-    if (!unit || unit.tenant_id !== tenantId) throw new AccessError("Unit not found.", "NOT_FOUND", 404);
+    const unit = await db.Department.get(data.unitId).catch(() => null);
+    if (!unit || unit.tenant_id !== tenantId) throw new AccessError("Department not found.", "NOT_FOUND", 404);
 
     const setting = await workforceSetting(db, tenantId);
     const expected = wardCode(unit, setting);
@@ -247,7 +248,7 @@ export const getOvertimeReport = defineAction({ method: "GET" })
         { tenant_id: staff.tenant_id, date: { $gte: from, $lte: to } },
         { limit: 2000 },
       ),
-      db.Unit.filter({ tenant_id: staff.tenant_id }, { limit: 60 }),
+      db.Department.filter({ tenant_id: staff.tenant_id }, { limit: 100 }),
       db.PublicHoliday.filter(
         { tenant_id: staff.tenant_id, date: { $gte: from, $lte: to } },
         { limit: 200 },

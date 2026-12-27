@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAction } from "@/lib/rpc";
 import { toast } from "sonner";
+import { refreshSetup } from "@/lib/hospital/refresh";
 import { decideSwap, requestSwap } from "@/lib/hospital/requests";
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
@@ -23,7 +24,7 @@ export default function SwapPanel({ rows = [], myAssignments = [], canApprove, m
   const chosen = mine.find((a) => a.id === form.assignmentId);
   const colleagues = useColleagueShifts(chosen?.unit_id, !!chosen);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["hos", "workforce"] });
+  const refresh = () => refreshSetup(queryClient);
 
   const create = useMutation({
     mutationFn: () =>
@@ -63,7 +64,7 @@ export default function SwapPanel({ rows = [], myAssignments = [], canApprove, m
             ))}
           </SelectField>
         </Field>
-        <Field label="Their shift" hint={chosen ? "Only colleagues in the same unit are shown." : "Pick your shift first."}>
+        <Field label="Their shift" hint={chosen ? "Only colleagues in the same department are shown." : "Pick your shift first."}>
           <SelectField
             className={inputClass}
             value={form.targetAssignmentId}

@@ -3,6 +3,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAction } from "@/lib/rpc";
 import { toast } from "sonner";
 import { checkIn } from "@/lib/hospital/appointments";
+import { startDirectVisit } from "@/lib/hospital/flowBoard";
+import { TEMPLATE_LIBRARY } from "@/lib/hospital/flowCore";
+import TicketSlip from "@/components/flow/TicketSlip";
 import {
   Dialog,
   DialogContent,
@@ -29,11 +32,20 @@ export default function WalkInDialog({ clinics, trigger }) {
   const [clientRef, setClientRef] = useState(newRef);
   const [issued, setIssued] = useState(null);
   const queryClient = useQueryClient();
+  const [visitType, setVisitType] = useState("");
   const register = useAction(checkIn);
+  const direct = useAction(startDirectVisit);
+  const template = TEMPLATE_LIBRARY.find((t) => t.key === visitType);
+  const needsClinic = template?.needs_clinic !== false;
 
   const mutation = useMutation({
-    mutationFn: (payload) => register({ data: payload }),
+    mutationFn: async (payload) => {
+      if (needsClinic) return register({ data: { ...payload, templateKey: visitType || undefined } });
+      const visit = await direct({ data: { patientId: payload.patientId, templateKey: visitType } });
+      return { ...visit, ticket: { ticket_number: visit.ticket_number, clinic_name: template.name } };
+    },
     onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["hos", "flow"] });
       queryClient.invalidateQueries({ queryKey: ["hos", "reception"] });
       queryClient.invalidateQueries({ queryKey: ["hos", "queue"] });
       setIssued(result);
@@ -48,13 +60,14 @@ export default function WalkInDialog({ clinics, trigger }) {
   const submit = (event) => {
     event.preventDefault();
     if (!patient) return toast.error("Choose the patient first.");
-    if (!clinicId) return toast.error("Choose a clinic.");
+    if (needsClinic && !clinicId) return toast.error("Choose a clinic.");
     mutation.mutate({ patientId: patient.id, clinicId, clientRef });
   };
 
   const reset = () => {
     setPatient(null);
     setClinicId("");
+    setVisitType("");
     setIssued(null);
     setClientRef(newRef());
   };
@@ -90,6 +103,8 @@ export default function WalkInDialog({ clinics, trigger }) {
               <p className="text-[12px] text-muted-foreground">{issued.ticket.clinic_name}</p>
             </div>
 
+            {issued.journey_id && <TicketSlip journeyId={issued.journey_id} />}
+
             {issued.prepay?.needs_prepayment && (
               <p className="rounded-lg border border-[hsl(var(--warning))]/30 bg-[hsl(var(--warning))]/[0.07] px-3 py-2.5 text-[11.5px] leading-relaxed text-[hsl(var(--warning))]">
                 No deposit on file for this self-paying patient. Take one at the billing desk — triage
@@ -112,21 +127,28 @@ export default function WalkInDialog({ clinics, trigger }) {
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <PatientPicker value={patient} onSelect={setPatient} autoFocus />
-            <Field label="Clinic">
-              <SelectField
-                required
-                className={inputClass}
-                value={clinicId}
-                onChange={(e) => setClinicId(e.target.value)}
-              >
-                <option value="">Choose a clinic…</option>
-                {clinics.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
+            <Field label="Visit type">
+              <SelectField className={inputClass} value={visitType} onChange={(e) => setVisitType(e.target.value)}>
+                <option value="">Choose for me</option>
+                {TEMPLATE_LIBRARY.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.name}
                   </option>
                 ))}
               </SelectField>
             </Field>
+            {needsClinic && (
+              <Field label="Clinic">
+                <SelectField required className={inputClass} value={clinicId} onChange={(e) => setClinicId(e.target.value)}>
+                  <option value="">Choose a clinic…</option>
+                  {clinics.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </SelectField>
+              </Field>
+            )}
 
             <ErrorNote error={mutation.error} />
 
@@ -134,7 +156,7 @@ export default function WalkInDialog({ clinics, trigger }) {
               <Button variant="ghost" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={mutation.isPending || !patient || !clinicId}>
+              <Button type="submit" disabled={mutation.isPending || !patient || (needsClinic && !clinicId)}>
                 {mutation.isPending ? "Issuing…" : "Issue ticket"}
               </Button>
             </div>

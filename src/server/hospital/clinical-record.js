@@ -733,7 +733,7 @@ export const getTimeline = defineAction({ method: "GET" })
     }
 
     const scope = { tenant_id: staff.tenant_id, patient_id: patient.id };
-    const [encounters, notes, labs, documents, diagnoses] = await Promise.all([
+    const [encounters, notes, labs, documents, diagnoses, communications, amendments] = await Promise.all([
       db.Encounter.filter(scope, { sort: "-started_at", limit: 40 }),
       db.ClinicalNote.filter(
         { ...scope, status: { $in: ["signed", "amended"] } },
@@ -745,6 +745,8 @@ export const getTimeline = defineAction({ method: "GET" })
       ),
       db.ClinicalDocument.filter(scope, { sort: "-uploaded_at", limit: 40 }),
       db.Diagnosis.filter(scope, { sort: "-recorded_at", limit: 60 }),
+      db.ClinicalCommunication.filter(scope, { sort: "-sent_at", limit: 40 }),
+      db.RecordAmendment.filter(scope, { sort: "-at", limit: 40 }),
     ]);
 
     const latestNoteByRoot = new Map();
@@ -799,6 +801,24 @@ export const getTimeline = defineAction({ method: "GET" })
           subtitle: d.code || "uncoded",
           meta: d.type,
         })),
+      ...asList(communications).map((c) => ({
+        id: c.id,
+        kind: "communication",
+        at: c.sent_at,
+        title: `Message: ${c.subject}`,
+        subtitle: c.author_name,
+        meta: c.team_name,
+        body: [c.question && `${c.asked_by} asked: ${c.question}`, `Reply: ${c.body}`].filter(Boolean).join("\n"),
+      })),
+      ...asList(amendments).map((a) => ({
+        id: a.id,
+        kind: "amendment",
+        at: a.at,
+        title: a.kind === "amendment" ? `Amendment: ${a.record_label}` : `Patient's statement: ${a.record_label}`,
+        subtitle: a.decided_by_name,
+        meta: a.request_reference,
+        body: a.kind === "amendment" ? `Original: ${a.original}\nCorrected to: ${a.corrected}\nReason: ${a.reason}` : `${a.statement_by}: ${a.statement}\nWhy it was not changed: ${a.reason}`,
+      })),
     ]
       .filter((item) => !!item.at)
       .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());

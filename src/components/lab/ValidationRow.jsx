@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAction } from "@/lib/rpc";
 import { toast } from "sonner";
@@ -12,6 +13,7 @@ import { formatTime } from "@/lib/hospital/format";
 
 export default function ValidationRow({ order, stage, policy, licence }) {
   const { user } = useAuth();
+  const [wholeNormal, setWholeNormal] = useState(false);
   const workspace = useWorkspace();
   const perms = workspace.data?.permissions || [];
   const canValidate = perms.includes("result.validate");
@@ -36,7 +38,7 @@ export default function ValidationRow({ order, stage, policy, licence }) {
   });
 
   const releaseMutation = useMutation({
-    mutationFn: () => release({ data: { orderId: order.id } }),
+    mutationFn: () => release({ data: { orderId: order.id, wholeNormal } }),
     onSuccess: (result) => {
       invalidate();
       toast.success(
@@ -48,6 +50,9 @@ export default function ValidationRow({ order, stage, policy, licence }) {
   const samePerson =
     policy?.secondPersonValidation !== false && order.entered_by_id === user?.id;
   const critical = isCriticalFlag(order.result_flag);
+  // A result in words carries "normal" by default, so a person has to say so
+  // before the patient may see it without a clinician.
+  const inWords = order.result_flag === "normal" && !Number.isFinite(Number(order.result_value));
 
   return (
     <li className="px-5 py-3.5">
@@ -99,13 +104,21 @@ export default function ValidationRow({ order, stage, policy, licence }) {
           )
         ) : (
           canRelease && (
-            <Button
-              size="sm"
-              onClick={() => releaseMutation.mutate()}
-              disabled={releaseMutation.isPending || licence?.ok === false}
-            >
-              Release
-            </Button>
+            <div className="space-y-2">
+              {inWords && (
+                <label className="flex items-center gap-1.5 text-[12px]">
+                  <input type="checkbox" checked={wholeNormal} onChange={(e) => setWholeNormal(e.target.checked)} />
+                  The whole result is normal
+                </label>
+              )}
+              <Button
+                size="sm"
+                onClick={() => releaseMutation.mutate()}
+                disabled={releaseMutation.isPending || licence?.ok === false}
+              >
+                Release
+              </Button>
+            </div>
           )
         )}
       </div>

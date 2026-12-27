@@ -65,7 +65,7 @@ export default function ShiftPanel({ units = [], templates = [], requirements = 
 
   return (
     <div className="space-y-4 p-4">
-      <Field label="Unit">
+      <Field label="Department">
         <SelectField className={inputClass} value={unitId} onChange={(e) => setUnitId(e.target.value)}>
           {units.map((u) => (
             <option key={u.id} value={u.id}>{u.name}</option>
@@ -113,7 +113,7 @@ export default function ShiftPanel({ units = [], templates = [], requirements = 
         </Button>
 
         <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
-          {unitTemplates.length === 0 && <li className="px-3 py-2 text-[11.5px] text-muted-foreground">No shifts for this unit yet.</li>}
+          {unitTemplates.length === 0 && <li className="px-3 py-2 text-[11.5px] text-muted-foreground">No shifts for this department yet.</li>}
           {unitTemplates.map((t) => (
             <li key={t.id} className="flex flex-wrap items-center gap-2 px-3 py-1.5">
               <span className="font-mono text-[11px] font-semibold">{t.code}</span>

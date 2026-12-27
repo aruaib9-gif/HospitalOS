@@ -4,6 +4,7 @@ import "server-only";
 import { defineAction, requireUser } from "@/server/action";
 import { z } from "zod";
 import { AccessError, asList, authorize, loadActor, writeAudit } from "@/server/hospital/access";
+import { LIVE_SHIFT } from "@/server/hospital/availability";
 import {
   BODY_BY_ROLE,
   DAY_LABEL,
@@ -32,12 +33,13 @@ async function rosterOr404(db, rosterId, tenantId) {
 }
 
 async function unitOf(db, unitId, tenantId) {
-  const unit = await db.Unit.get(unitId).catch(() => null);
-  if (!unit || unit.tenant_id !== tenantId) throw new AccessError("Unit not found.", "NOT_FOUND", 404);
+  const unit = await db.Department.get(unitId).catch(() => null);
+  if (!unit || unit.tenant_id !== tenantId) throw new AccessError("Department not found.", "NOT_FOUND", 404);
   return unit;
 }
 
-// A unit manager runs their own unit; anyone holding roster.edit runs all units.
+// A roster belongs to a department (kept in unit_id). A head runs their own
+// department; anyone holding roster.edit runs them all.
 function canEditUnit(actor, unit) {
   if (actor.permissions.has("roster.edit")) return true;
   return !!unit.head_staff_id && unit.head_staff_id === actor.staff.id;
@@ -72,7 +74,7 @@ export const getRosterBoard = defineAction({ method: "GET" })
 
     const [units, templates, requirements, rosters, profiles, roles, setting, holidays] =
       await Promise.all([
-        db.Unit.filter({ tenant_id: staff.tenant_id, is_active: true }, { sort: "sort_order", limit: 60 }),
+        db.Department.filter({ tenant_id: staff.tenant_id, status: "active" }, { sort: "name", limit: 100 }),
         db.ShiftTemplate.filter({ tenant_id: staff.tenant_id, is_active: true }, { limit: 120 }),
         db.StaffingRequirement.filter({ tenant_id: staff.tenant_id, is_active: true }, { limit: 200 }),
         db.Roster.filter({ tenant_id: staff.tenant_id }, { sort: "-period_start", limit: 60 }),
@@ -82,7 +84,7 @@ export const getRosterBoard = defineAction({ method: "GET" })
         holidayMap(db, staff.tenant_id, addDays(todayStr(), -30), addDays(todayStr(), 400)),
       ]);
 
-    const unitList = asList(units);
+    const unitList = asList(units).map((u) => ({ ...u, can_edit: canEditUnit(actor, u) }));
     const people = asList(profiles).map((p) => {
       const role = roles.get(p.id)?.role_key || "";
       return {
@@ -109,7 +111,7 @@ export const getRosterBoard = defineAction({ method: "GET" })
         max_hours_week: Number(setting.max_hours_week) || 48,
       },
       holidays: [...holidays.entries()].map(([date, name]) => ({ date, name })),
-      canEdit: actor.permissions.has("roster.edit"),
+      canEdit: actor.permissions.has("roster.edit") || unitList.some((u) => u.can_edit),
       canPublish: actor.permissions.has("roster.publish"),
       canOverride: actor.permissions.has("roster.override"),
       canConfigure: actor.permissions.has("workforce.settings"),
@@ -210,7 +212,7 @@ export const createRoster = defineAction({ method: "POST" })
     const { staff, actor } = await authorize(db, context.user, { action: "roster.view" });
     const unit = await unitOf(db, data.unitId, staff.tenant_id);
     if (!canEditUnit(actor, unit)) {
-      throw new AccessError("Only the unit manager, head of nursing or medical director can build this roster.", "ROLE_DENIED");
+      throw new AccessError("Only the head of department, head of nursing or medical director can build this roster.", "ROLE_DENIED");
     }
     if (data.periodEnd < data.periodStart) {
       throw new AccessError("The period must end after it starts.", "BAD_PERIOD", 400);
@@ -250,7 +252,7 @@ export const autoSuggestRoster = defineAction({ method: "POST" })
     const roster = await rosterOr404(db, data.rosterId, staff.tenant_id);
     const unit = await unitOf(db, roster.unit_id, staff.tenant_id);
     if (!canEditUnit(actor, unit)) {
-      throw new AccessError("Only the unit manager, head of nursing or medical director can draft this roster.", "ROLE_DENIED");
+      throw new AccessError("Only the head of department, head of nursing or medical director can draft this roster.", "ROLE_DENIED");
     }
     if (roster.status === "closed") throw new AccessError("This roster is closed.", "BAD_STATE", 400);
 
@@ -269,7 +271,7 @@ export const autoSuggestRoster = defineAction({ method: "POST" })
 
     const templateList = asList(templates);
     if (!templateList.length) {
-      throw new AccessError("Add shift templates for this unit first.", "NO_TEMPLATES", 400);
+      throw new AccessError("Add shift templates for this department first.", "NO_TEMPLATES", 400);
     }
 
     const people = asList(profiles).map((p) => ({
@@ -356,7 +358,7 @@ export const saveAssignment = defineAction({ method: "POST" })
     const roster = await rosterOr404(db, data.rosterId, staff.tenant_id);
     const unit = await unitOf(db, roster.unit_id, staff.tenant_id);
     if (!canEditUnit(actor, unit)) {
-      throw new AccessError("Only the unit manager, head of nursing or medical director can change this roster.", "ROLE_DENIED");
+      throw new AccessError("Only the head of department, head of nursing or medical director can change this roster.", "ROLE_DENIED");
     }
     if (roster.status === "closed") throw new AccessError("This roster is closed and can no longer change.", "BAD_STATE", 400);
     if (data.date < roster.period_start || data.date > roster.period_end) {
@@ -365,7 +367,7 @@ export const saveAssignment = defineAction({ method: "POST" })
 
     const template = await db.ShiftTemplate.get(data.shiftTemplateId).catch(() => null);
     if (!template || template.tenant_id !== staff.tenant_id || template.unit_id !== roster.unit_id) {
-      throw new AccessError("That shift does not belong to this unit.", "BAD_SHIFT", 400);
+      throw new AccessError("That shift does not belong to this department.", "BAD_SHIFT", 400);
     }
 
     const person = await db.StaffProfile.get(data.staffId).catch(() => null);
@@ -624,11 +626,11 @@ export const getWhoIsOnNow = defineAction({ method: "GET" })
     const now = new Date();
     const iso = now.toISOString();
     const [units, assignments, setting] = await Promise.all([
-      db.Unit.filter({ tenant_id: tenantId, is_active: true }, { sort: "sort_order", limit: 60 }),
+      db.Department.filter({ tenant_id: tenantId, status: "active" }, { sort: "name", limit: 100 }),
       db.RosterAssignment.filter(
         {
           tenant_id: tenantId,
-          status: "published",
+          status: { $in: LIVE_SHIFT },
           start_at: { $lte: iso },
           end_at: { $gte: iso },
         },
@@ -642,7 +644,7 @@ export const getWhoIsOnNow = defineAction({ method: "GET" })
       await db.RosterAssignment.filter(
         {
           tenant_id: tenantId,
-          status: "published",
+          status: { $in: LIVE_SHIFT },
           end_at: { $gte: new Date(now.getTime() - grace * 60_000).toISOString(), $lt: iso },
         },
         { limit: 200 },
@@ -652,17 +654,15 @@ export const getWhoIsOnNow = defineAction({ method: "GET" })
     const unitList = asList(units);
     const decorate = (a) => ({
       ...a,
-      unit_name: unitList.find((u) => u.id === a.unit_id)?.name || "Unit",
+      unit_name: unitList.find((u) => u.id === a.unit_id)?.name || "Department",
       ends_in_minutes: Math.max(0, Math.round((new Date(a.end_at).getTime() - now.getTime()) / 60_000)),
     });
 
     const onDuty = asList(assignments).map(decorate);
-    const groups = unitList
-      .map((unit) => ({
-        unit,
-        people: onDuty.filter((a) => a.unit_id === unit.id),
-      }))
-      .filter((g) => g.people.length || g.unit.is_active);
+    const groups = unitList.map((unit) => ({
+      unit,
+      people: onDuty.filter((a) => a.unit_id === unit.id),
+    }));
 
     return {
       now: iso,
@@ -696,7 +696,7 @@ export const getMySchedule = defineAction({ method: "GET" })
         { tenant_id: tenantId, staff_id: me.id, date: today },
         { sort: "-at", limit: 20 },
       ),
-      db.Unit.filter({ tenant_id: tenantId }, { limit: 60 }),
+      db.Department.filter({ tenant_id: tenantId }, { sort: "name", limit: 100 }),
       workforceSetting(db, tenantId),
     ]);
 
@@ -709,7 +709,7 @@ export const getMySchedule = defineAction({ method: "GET" })
       })
       .map((a) => ({
         ...a,
-        unit_name: unitList.find((u) => u.id === a.unit_id)?.name || "Unit",
+        unit_name: unitList.find((u) => u.id === a.unit_id)?.name || "Department",
         roster_status: rosterList.find((r) => r.id === a.roster_id)?.status || "",
       }));
 

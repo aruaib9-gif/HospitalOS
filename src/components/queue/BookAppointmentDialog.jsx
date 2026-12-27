@@ -22,9 +22,10 @@ import SelectField from "@/components/ui/select-field";
 const todayKey = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
 
-export default function BookAppointmentDialog({ clinics, trigger, defaultClinicId }) {
+// moving: the booked appointment this one takes the place of.
+export default function BookAppointmentDialog({ clinics, trigger, defaultClinicId, moving = null }) {
   const [open, setOpen] = useState(false);
-  const [patient, setPatient] = useState(null);
+  const [patient, setPatient] = useState(moving ? { id: moving.patient_id } : null);
   const [clinicId, setClinicId] = useState(defaultClinicId || "");
   const [clinicianId, setClinicianId] = useState("");
   const [date, setDate] = useState(todayKey());
@@ -80,6 +81,7 @@ export default function BookAppointmentDialog({ clinics, trigger, defaultClinicI
       scheduledAt: slot,
       reason,
       overbookReason,
+      replacesId: moving?.id,
     });
   };
 
@@ -98,10 +100,10 @@ export default function BookAppointmentDialog({ clinics, trigger, defaultClinicI
       <DialogContent className="max-h-[92vh] max-w-[640px] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-heading text-[19px] tracking-[-0.02em]">
-            Book an appointment
+            {moving ? "Move this appointment" : "Book an appointment"}
           </DialogTitle>
           <DialogDescription className="text-[12px] text-muted-foreground">
-            Slots come from the clinician's session. A full session needs a reason to overbook.
+            Only doctors on the published roster can be booked. A full session needs a reason to overbook.
           </DialogDescription>
         </DialogHeader>
 
@@ -110,7 +112,13 @@ export default function BookAppointmentDialog({ clinics, trigger, defaultClinicI
             <p className="mb-1.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-muted-foreground">
               Patient
             </p>
-            <PatientPicker value={patient} onSelect={setPatient} autoFocus />
+            {moving ? (
+              <p className="text-[13px]">
+                <span className="font-medium">{moving.patient_name}</span>, now booked {moving.when} with {moving.clinician_name}
+              </p>
+            ) : (
+              <PatientPicker value={patient} onSelect={setPatient} autoFocus />
+            )}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -157,7 +165,7 @@ export default function BookAppointmentDialog({ clinics, trigger, defaultClinicI
               <p className="text-[12px] text-muted-foreground">Choose a clinic first.</p>
             ) : sessions.length === 0 ? (
               <p className="text-[12px] text-[hsl(var(--warning))]">
-                No clinician has a session in this clinic on that day.
+                {sessionData?.away?.length ? sessionData.away.join(" ") : "No clinician has a session in this clinic on that day."}
               </p>
             ) : (
               <SelectField

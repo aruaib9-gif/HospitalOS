@@ -9,6 +9,7 @@ import { z } from "zod";
 import {
   AccessError,
   asList,
+  branchScope,
   authorize,
   denyForeign,
   loadPatient,
@@ -21,9 +22,12 @@ import {
   nextReceiptNumber,
 } from "@/server/hospital/charges";
 
+import { refreshInvoice } from "@/server/hospital/account";
+import { looksLikeCard } from "@/lib/hospital/accountCore";
+import { flowChanged } from "@/server/hospital/flow";
+
 const MAX_KOBO = 100_000_000_000;
 const amountKobo = z.number().int().min(1).max(MAX_KOBO);
-const branchScope = (staff) => (staff.branchIds ? { branch_id: { $in: staff.branchIds } } : {});
 
 async function patientsById(db, tenantId, ids) {
   const unique = [...new Set((ids || []).filter(Boolean))];
@@ -64,7 +68,8 @@ export const getCashierConsole = defineAction({ method: "GET" })
         { sort: "-received_at", limit: 40 },
       ),
       db.GatewayPayment.filter(
-        { tenant_id: staff.tenant_id, status: "pending" },
+        // A patient's checkout shows here only once they say they have paid.
+        { tenant_id: staff.tenant_id, status: "pending", $or: [{ source: { $ne: "portal" } }, { returned_at: { $gt: "" } }] },
         { sort: "-received_at", limit: 20 },
       ),
       openTillFor(db, staff.tenant_id, staff),
@@ -290,8 +295,8 @@ export const logTransfer = defineAction({ method: "POST" })
     z.object({
       patientId: z.string().min(1),
       amountKobo,
-      reference: z.string().min(3).max(60),
-      note: z.string().max(200).optional(),
+      reference: z.string().min(3).max(60).refine((t) => !looksLikeCard(t), "That looks like a card number. Never write card numbers here."),
+      note: z.string().max(200).refine((t) => !looksLikeCard(t), "That looks like a card number. Never write card numbers here.").optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -386,6 +391,7 @@ export const matchTransfer = defineAction({ method: "POST" })
       purpose: "transfer reconciliation",
       detail: `Transfer ${payment.reference} matched to ${invoice.invoice_number}`,
     });
+    await flowChanged(db, staff.tenant_id, payment.patient_id);
     return { payment: verified, invoice: updated };
   });
 
@@ -604,6 +610,10 @@ export const payRefund = defineAction({ method: "POST" })
     if (refund.status !== "approved") {
       throw new AccessError("Only an approved refund can be paid out.", "BAD_STATE", 400);
     }
+    const original = await db.Payment.get(refund.payment_id);
+    if (original.type === "deposit" && (await depositBalanceOf(db, staff.tenant_id, refund.patient_id)) < Number(refund.amount_kobo)) {
+      throw new AccessError("This deposit has already been used. There is not enough left on the account to pay it back.", "INSUFFICIENT_DEPOSIT", 400);
+    }
 
     const branchId = refund.branch_id || staff.branch_id || "";
     const till = await openTillFor(db, staff.tenant_id, staff);
@@ -627,17 +637,7 @@ export const payRefund = defineAction({ method: "POST" })
       status: "verified",
     });
 
-    if (refund.invoice_id) {
-      const invoice = await db.Invoice.get(refund.invoice_id).catch(() => null);
-      if (invoice) {
-        const paid = Math.max(0, Number(invoice.paid_kobo) - Number(refund.amount_kobo));
-        await db.Invoice.update(invoice.id, {
-          paid_kobo: paid,
-          balance_kobo: Math.max(0, Number(invoice.total_kobo) - paid),
-          status: paid <= 0 ? "open" : paid >= Number(invoice.total_kobo) ? "paid" : "part_paid",
-        });
-      }
-    }
+    if (refund.invoice_id) await refreshInvoice(db, refund.invoice_id);
 
     const paidRefund = await db.Refund.update(refund.id, {
       status: "paid",

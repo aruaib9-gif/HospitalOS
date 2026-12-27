@@ -13,15 +13,16 @@ import {
 } from "@/components/ui/dialog";
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
+import { refreshSetup } from "@/lib/hospital/refresh";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import SelectField from "@/components/ui/select-field";
 
-export default function ClinicDialog({ clinic, trigger }) {
+export default function ClinicDialog({ clinic, departments, trigger }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     name: clinic?.name || "",
     code: clinic?.code || "",
-    department: clinic?.department || "",
+    departmentId: clinic?.department_id || "",
     slotMinutes: clinic?.slot_minutes || 20,
     status: clinic?.status || "active",
   });
@@ -31,8 +32,7 @@ export default function ClinicDialog({ clinic, trigger }) {
   const mutation = useMutation({
     mutationFn: (payload) => save({ data: payload }),
     onSuccess: (saved) => {
-      queryClient.invalidateQueries({ queryKey: ["hos", "clinics"] });
-      queryClient.invalidateQueries({ queryKey: ["hos", "reception"] });
+      refreshSetup(queryClient);
       toast.success(`${saved.name} saved`);
       setOpen(false);
     },
@@ -61,7 +61,7 @@ export default function ClinicDialog({ clinic, trigger }) {
               id: clinic?.id,
               name: form.name,
               code: form.code,
-              department: form.department,
+              departmentId: form.departmentId,
               slotMinutes: Number(form.slotMinutes) || 20,
               status: form.status,
             });
@@ -83,8 +83,15 @@ export default function ClinicDialog({ clinic, trigger }) {
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Department">
-              <input className={inputClass} value={form.department} onChange={set("department")} />
+            <Field label="Department" hint={departments.length ? "" : "Add one on the Departments page first."}>
+              <SelectField required className={inputClass} value={form.departmentId} onChange={set("departmentId")}>
+                <option value="">Choose…</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </SelectField>
             </Field>
             <Field label="Default slot (minutes)">
               <input

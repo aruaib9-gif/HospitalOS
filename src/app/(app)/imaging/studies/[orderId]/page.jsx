@@ -21,6 +21,7 @@ import Button from "@/components/ui-kit/Button";
 import StatusPill from "@/components/ui-kit/StatusPill";
 import ImagingNav from "@/components/imaging/ImagingNav";
 import ReportEditor from "@/components/imaging/ReportEditor";
+import ReleasePanel from "@/components/portal-desk/ReleasePanel";
 import ChecklistDialog from "@/components/imaging/ChecklistDialog";
 import ApproveDialog from "@/components/imaging/ApproveDialog";
 import ScheduleDialog from "@/components/imaging/ScheduleDialog";
@@ -208,6 +209,8 @@ function StudyPage() {
             <div className="print-sheet">
               <ReportEditor data={data} />
             </div>
+
+            <ReleasePanel orderId={orderId} />
 
             <Panel title="Images" meta={`${(images || []).length} uploaded`}>
               <div className="space-y-2 px-5 py-4">

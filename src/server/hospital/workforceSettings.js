@@ -35,7 +35,7 @@ export const getWorkforceSettings = defineAction({ method: "GET" })
 
     const today = todayStr();
     const [units, templates, requirements, holidays, setting, bodies, staffRows] = await Promise.all([
-      db.Unit.filter({ tenant_id: staff.tenant_id }, { sort: "sort_order", limit: 80 }),
+      db.Department.filter({ tenant_id: staff.tenant_id, status: "active" }, { sort: "name", limit: 100 }),
       db.ShiftTemplate.filter({ tenant_id: staff.tenant_id }, { sort: "sort_order", limit: 200 }),
       db.StaffingRequirement.filter({ tenant_id: staff.tenant_id }, { limit: 300 }),
       db.PublicHoliday.filter(
@@ -59,53 +59,39 @@ export const getWorkforceSettings = defineAction({ method: "GET" })
     };
   });
 
-export const saveUnit = defineAction({ method: "POST" })
+// Departments are created and renamed on the Departments page only. This adds
+// what the roster needs to know about one.
+export const saveDepartmentRoster = defineAction({ method: "POST" })
   .middleware([requireUser])
   .validator(
     z.object({
-      id: z.string().optional(),
-      name: z.string().min(2).max(80),
-      code: z.string().max(12).optional(),
+      id: z.string().min(1).max(60),
       unitType: z.enum(["ward", "icu", "theatre", "opd", "emergency", "lab", "pharmacy", "imaging", "other"]),
-      bedCapacity: z.number().min(0).max(500).optional(),
-      requiredCertifications: z.array(z.string().max(24)).max(10).optional(),
-      headStaffId: z.string().max(60).optional(),
-      isActive: z.boolean().optional(),
+      bedCapacity: z.number().min(0).max(500),
+      requiredCertifications: z.array(z.string().max(24)).max(10),
+      headStaffId: z.string().max(60),
     }),
   )
   .handler(async ({ data, context }) => {
     const db = context.db;
     const { staff } = await authorize(db, context.user, { action: "workforce.settings" });
-    const head = data.headStaffId
-      ? await db.StaffProfile.get(data.headStaffId).catch(() => null)
-      : null;
+    const department = await db.Department.get(data.id).catch(() => null);
+    if (!department || department.tenant_id !== staff.tenant_id) throw new AccessError("Department not found.", "NOT_FOUND", 404);
+    const head = data.headStaffId ? await db.StaffProfile.get(data.headStaffId).catch(() => null) : null;
+    if (data.headStaffId && head?.tenant_id !== staff.tenant_id) throw new AccessError("Staff member not found.", "NOT_FOUND", 404);
 
-    const payload = {
-      tenant_id: staff.tenant_id,
-      branch_id: staff.branch_id || "",
-      name: data.name.trim(),
-      code: (data.code || data.name.slice(0, 6)).trim().toUpperCase(),
+    const saved = await db.Department.update(department.id, {
       unit_type: data.unitType,
-      bed_capacity: Number(data.bedCapacity) || 0,
-      required_certifications: data.requiredCertifications || [],
-      head_staff_id: data.headStaffId || "",
+      bed_capacity: data.bedCapacity,
+      required_certifications: data.requiredCertifications,
+      head_staff_id: head?.id || "",
       head_name: head?.full_name || "",
-      is_active: data.isActive !== false,
-    };
-
-    let saved;
-    if (data.id) {
-      const existing = await db.Unit.get(data.id).catch(() => null);
-      if (!existing || existing.tenant_id !== staff.tenant_id) throw new AccessError("Unit not found.", "NOT_FOUND", 404);
-      saved = await db.Unit.update(existing.id, payload);
-    } else {
-      saved = await db.Unit.create(payload);
-    }
+    });
     await writeAudit(db, staff, {
       action: "update",
-      resourceType: "Unit",
+      resourceType: "Department",
       resourceId: saved.id,
-      detail: `Unit "${payload.name}" configured`,
+      detail: `Roster settings for "${department.name}" saved`,
     });
     return saved;
   });
@@ -129,8 +115,8 @@ export const saveShiftTemplate = defineAction({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = context.db;
     const { staff } = await authorize(db, context.user, { action: "workforce.settings" });
-    const unit = await db.Unit.get(data.unitId).catch(() => null);
-    if (!unit || unit.tenant_id !== staff.tenant_id) throw new AccessError("Unit not found.", "NOT_FOUND", 404);
+    const unit = await db.Department.get(data.unitId).catch(() => null);
+    if (!unit || unit.tenant_id !== staff.tenant_id) throw new AccessError("Department not found.", "NOT_FOUND", 404);
 
     const start = new Date(`2000-01-01T${data.startTime}:00Z`);
     let end = new Date(`2000-01-01T${data.endTime}:00Z`);

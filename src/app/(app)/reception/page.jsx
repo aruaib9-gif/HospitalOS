@@ -16,6 +16,7 @@ import Stat from "@/components/ui-kit/Stat";
 import AppointmentRow from "@/components/queue/AppointmentRow";
 import QueueTicketRow from "@/components/queue/QueueTicketRow";
 import BookAppointmentDialog from "@/components/queue/BookAppointmentDialog";
+import PatientsToMove from "@/components/queue/PatientsToMove";
 import WalkInDialog from "@/components/queue/WalkInDialog";
 
 
@@ -39,7 +40,7 @@ function ReceptionBoard() {
         data: {
           appointmentId: appointment.id,
           status: action === "no_show" ? "no_show" : "cancelled",
-          reason: action === "no_show" ? "Did not attend" : "Cancelled at the reception desk",
+          reason: { no_show: "Did not attend", doctor_away: "The doctor is on leave" }[action] || "Cancelled at the reception desk",
         },
       });
     },
@@ -119,6 +120,14 @@ function ReceptionBoard() {
           <ErrorNote error={mutation.error} />
         </div>
       )}
+
+      <PatientsToMove
+        rows={data?.to_move || []}
+        total={data?.to_move_count || 0}
+        clinics={clinics}
+        busy={mutation.isPending}
+        onCancel={(appointment) => mutation.mutate({ appointment, action: "doctor_away" })}
+      />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Panel title="Appointments" meta={`${appointments.length} on ${date}`}>

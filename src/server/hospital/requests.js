@@ -4,6 +4,7 @@ import "server-only";
 import { defineAction, requireUser } from "@/server/action";
 import { z } from "zod";
 import { AccessError, asList, loadActor, writeAudit } from "@/server/hospital/access";
+import { LIVE_SHIFT, bookedDuringLeave } from "@/server/hospital/availability";
 import {
   addDays,
   datesBetween,
@@ -30,7 +31,7 @@ export const listWorkforceRequests = defineAction({ method: "GET" })
     const [leave, swaps, units, staff] = await Promise.all([
       db.LeaveRequest.filter({ tenant_id: tenantId }, { sort: "-requested_at", limit: 200 }),
       db.SwapRequest.filter({ tenant_id: tenantId }, { sort: "-requested_at", limit: 200 }),
-      db.Unit.filter({ tenant_id: tenantId }, { limit: 60 }),
+      db.Department.filter({ tenant_id: tenantId }, { limit: 100 }),
       db.StaffProfile.filter({ tenant_id: tenantId, is_active: true }, { limit: 300 }),
     ]);
 
@@ -206,7 +207,16 @@ export const decideLeave = defineAction({ method: "POST" })
       resourceId: request.id,
       detail: `${data.decision} ${request.leave_type} leave for ${request.staff_name} (${request.start_date} to ${request.end_date})`,
     });
-    return updated;
+    if (data.decision !== "approved") return { ...updated, to_move: 0, shifts: 0 };
+
+    // What the leave leaves behind: reception moves the patients, the head of
+    // department covers the shifts.
+    const from = request.start_date > todayStr() ? request.start_date : todayStr();
+    const [booked, shifts] = await Promise.all([
+      bookedDuringLeave(db, { tenantId: actor.tenantId, staffId: request.staff_id }),
+      db.RosterAssignment.count({ tenant_id: actor.tenantId, staff_id: request.staff_id, date: { $gte: from, $lte: request.end_date }, status: { $in: LIVE_SHIFT } }),
+    ]);
+    return { ...updated, to_move: booked.length, shifts };
   });
 
 // ---------------------------------------------------------------------------
@@ -236,7 +246,7 @@ export const requestSwap = defineAction({ method: "POST" })
       throw new AccessError("You can only offer your own shift.", "ROLE_DENIED");
     }
     if (mine.unit_id !== theirs.unit_id) {
-      throw new AccessError("A swap must be within the same unit.", "BAD_UNIT", 400);
+      throw new AccessError("A swap must be within the same department.", "BAD_UNIT", 400);
     }
     if (["cancelled", "absent"].includes(mine.status) || ["cancelled", "absent"].includes(theirs.status)) {
       throw new AccessError("That shift is no longer on the roster.", "BAD_STATE", 400);
@@ -253,7 +263,7 @@ export const requestSwap = defineAction({ method: "POST" })
     }
 
     const roster = await db.Roster.get(mine.roster_id).catch(() => null);
-    const unit = await db.Unit.get(mine.unit_id).catch(() => null);
+    const unit = await db.Department.get(mine.unit_id).catch(() => null);
 
     const saved = await db.SwapRequest.create({
       tenant_id: actor.tenantId,
@@ -317,7 +327,7 @@ export const decideSwap = defineAction({ method: "POST" })
 
     const checks = [];
     if (data.decision === "approved") {
-      const unit = await db.Unit.get(mine.unit_id).catch(() => null);
+      const unit = await db.Department.get(mine.unit_id).catch(() => null);
       const setting = await workforceSetting(db, actor.tenantId);
       const [a, b] = await Promise.all([
         db.StaffProfile.get(mine.staff_id).catch(() => null),
@@ -351,7 +361,7 @@ export const decideSwap = defineAction({ method: "POST" })
       if (!licenceForB.allowed) {
         throw new AccessError(`${b.full_name} cannot take ${mine.date}: ${licenceForB.reason}`, "LICENCE_INVALID");
       }
-      checks.push("Licence and unit certification checked for both staff");
+      checks.push("Licence and department certification checked for both staff");
 
       // Neither may break the rest or hours rules by taking the other's shift.
       const nearby = asList(

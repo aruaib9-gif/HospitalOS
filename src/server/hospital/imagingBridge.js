@@ -6,6 +6,7 @@ import "server-only";
 // The credential is the imaging room's integration key. A study is attached to
 // an order only when its accession number matches exactly; anything else waits
 // in the reconciliation queue for a human and is never attached by name.
+import { flowChanged } from "@/server/hospital/flow";
 import { patientName } from "@/lib/hospital/format";
 
 const asArray = (res) => (Array.isArray(res) ? res : res?.items || []);
@@ -83,6 +84,7 @@ export async function ingestPacsStudy(db, payload) {
         ? "acquired"
         : order.status,
     });
+    await flowChanged(db, tenantId, order.patient_id);
   }
 
   if (dose && (dose.dlp || dose.ctdivol || dose.dap || dose.fluoroSeconds)) {

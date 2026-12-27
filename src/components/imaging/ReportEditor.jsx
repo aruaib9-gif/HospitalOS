@@ -55,6 +55,7 @@ export default function ReportEditor({ data }) {
   const [addendumBody, setAddendumBody] = useState("");
   const [addendumReason, setAddendumReason] = useState("");
   const [errorReason, setErrorReason] = useState("");
+  const [wholeNormal, setWholeNormal] = useState(false);
 
   const template = templates.find((t) => t.code === templateCode) || templates[0];
   const signed = ["final", "released", "amended"].includes(report?.status);
@@ -101,7 +102,7 @@ export default function ReportEditor({ data }) {
   });
 
   const releaseMutation = useMutation({
-    mutationFn: () => release({ data: { reportId: report.id } }),
+    mutationFn: () => release({ data: { reportId: report.id, wholeNormal } }),
     onSuccess: () => {
       refresh();
       toast.success("Released to the requesting clinician");
@@ -377,6 +378,12 @@ export default function ReportEditor({ data }) {
             >
               Sign report
             </Button>
+          )}
+          {report?.status === "final" && !report.released_at && !report.critical && capabilities.release && (
+            <label className="flex items-center gap-1.5 text-[12px]">
+              <input type="checkbox" checked={wholeNormal} onChange={(e) => setWholeNormal(e.target.checked)} />
+              The whole report is normal
+            </label>
           )}
           {report?.status === "final" && capabilities.release && (
             <Button size="sm" onClick={() => releaseMutation.mutate()} disabled={releaseMutation.isPending}>

@@ -9,13 +9,21 @@ import { z } from "zod";
 import {
   AccessError,
   asList,
+  branchScope,
   authorize,
   denyForeign,
   loadPatient,
   writeAudit,
 } from "@/server/hospital/access";
+import { flowChanged } from "@/server/hospital/flow";
 import { patientName } from "@/lib/hospital/format";
-import { ensureBillingSeed, nextReceiptNumber } from "@/server/hospital/charges";
+import { depositBalanceOf, nextReceiptNumber, refreshInvoice } from "@/server/hospital/account";
+import { depositBalance as balanceOf, looksLikeCard } from "@/lib/hospital/accountCore";
+import { ensureBillingSeed } from "@/server/hospital/charges";
+
+// A card number typed into a note by mistake must never be stored.
+const noCard = (text) => !looksLikeCard(text);
+const NO_CARD = "That looks like a card number. Never write card numbers here.";
 
 const MAX_KOBO = 100_000_000_000; // ₦1bn — a sanity ceiling, not a policy
 const amountKobo = z.number().int().min(1).max(MAX_KOBO);
@@ -25,12 +33,6 @@ export const lagosDay = (iso = new Date().toISOString()) =>
   new Date(iso).toLocaleDateString("en-CA", { timeZone: LAGOS });
 
 export const toKobo = (value) => Math.round((Number(value) || 0) * 100);
-
-function statusFor(total, paid) {
-  if (paid <= 0) return "open";
-  if (paid >= total) return "paid";
-  return "part_paid";
-}
 
 async function patientsById(db, tenantId, ids) {
   const unique = [...new Set((ids || []).filter(Boolean))];
@@ -43,21 +45,7 @@ async function patientsById(db, tenantId, ids) {
 
 // Money held on account = deposits in, minus what was spent from the account,
 // plus anything refunded back to it.
-async function depositBalance(db, tenantId, patientId) {
-  const rows = asList(
-    await db.Payment.filter(
-      { tenant_id: tenantId, patient_id: patientId },
-      { sort: "-received_at", limit: 300 },
-    ),
-  );
-  return rows.reduce((sum, p) => {
-    const amount = Number(p.amount_kobo) || 0;
-    if (p.type === "deposit") return sum + amount;
-    if (p.type === "settlement" && p.funding === "deposit") return sum - amount;
-    if (p.type === "refund" && p.funding === "deposit") return sum + amount;
-    return sum;
-  }, 0);
-}
+const depositBalance = depositBalanceOf;
 
 async function loadInvoice(db, staff, invoiceId) {
   const invoice = await db.Invoice.get(invoiceId).catch(() => null);
@@ -69,8 +57,6 @@ async function loadInvoice(db, staff, invoiceId) {
   return invoice;
 }
 
-const branchScope = (staff) =>
-  staff.branchIds ? { branch_id: { $in: staff.branchIds } } : {};
 
 // Money taken in cash is only accountable if it is tied to an open till.
 async function myOpenTill(db, staff) {
@@ -120,17 +106,10 @@ export const getBillingBoard = defineAction({ method: "GET" })
       return sum + amount;
     }, 0);
 
-    const heldByPatient = new Map();
-    for (const p of paymentRows) {
-      const amount = Number(p.amount_kobo) || 0;
-      let delta = 0;
-      if (p.type === "deposit") delta = amount;
-      else if (p.type === "settlement" && p.funding === "deposit") delta = -amount;
-      else if (p.type === "refund" && p.funding === "deposit") delta = amount;
-      if (!delta) continue;
-      heldByPatient.set(p.patient_id, (heldByPatient.get(p.patient_id) || 0) + delta);
-    }
-    const deposits = [...heldByPatient.entries()]
+    const byPatient = new Map();
+    for (const p of paymentRows) byPatient.set(p.patient_id, [...(byPatient.get(p.patient_id) || []), p]);
+    const deposits = [...byPatient.entries()]
+      .map(([patientId, rows]) => [patientId, balanceOf(rows)])
       .filter(([, balance]) => balance > 0)
       .map(([patientId, balance]) => ({
         patient_id: patientId,
@@ -408,8 +387,8 @@ export const recordPayment = defineAction({ method: "POST" })
       invoiceId: z.string().min(1),
       amountKobo,
       funding: z.enum(["cash", "pos", "transfer", "deposit", "hmo"]),
-      reference: z.string().max(60).optional(),
-      note: z.string().max(200).optional(),
+      reference: z.string().max(60).refine(noCard, NO_CARD).optional(),
+      note: z.string().max(200).refine(noCard, NO_CARD).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -444,7 +423,6 @@ export const recordPayment = defineAction({ method: "POST" })
       }
     }
 
-    const paid = Number(invoice.paid_kobo) + data.amountKobo;
     const branchId = invoice.branch_id || staff.branch_id || "";
     const till = await myOpenTill(db, staff);
     const payment = await db.Payment.create({
@@ -466,29 +444,13 @@ export const recordPayment = defineAction({ method: "POST" })
       status: "verified",
     });
 
-    const nextStatus = statusFor(Number(invoice.total_kobo), paid);
-    const updated = await db.Invoice.update(invoice.id, {
-      paid_kobo: paid,
-      balance_kobo: Math.max(0, Number(invoice.total_kobo) - paid),
-      status: nextStatus,
-    });
-
-    // The patient's share of each charge settles with the invoice; an HMO
-    // payment marks the payer portion as claimed instead.
-    if (nextStatus === "paid" || data.funding === "hmo") {
-      const charges = asList(
-        await db.Charge.filter(
-          { tenant_id: staff.tenant_id, invoice_id: invoice.id, status: "billed" },
-          { limit: 60 },
-        ),
-      );
-      for (const charge of charges) {
-        const coveredOnly = Number(charge.patient_kobo) === 0;
-        await db.Charge.update(charge.id, {
-          status: data.funding === "hmo" || coveredOnly ? "claimed" : "paid",
-        });
-      }
+    // An HMO payment marks the payer portion as claimed. Otherwise the charges
+    // settle with the invoice, which is worked out afresh from its receipts so
+    // that an online payment arriving now is not lost.
+    if (data.funding === "hmo") {
+      await db.Charge.updateMany({ tenant_id: staff.tenant_id, invoice_id: invoice.id, status: "billed" }, { $set: { status: "claimed" } });
     }
+    const updated = await refreshInvoice(db, invoice.id);
 
     await writeAudit(db, staff, {
       action: "update",
@@ -499,6 +461,7 @@ export const recordPayment = defineAction({ method: "POST" })
       detail: `${(data.amountKobo / 100).toFixed(2)} NGN received by ${data.funding} against ${invoice.invoice_number} (${payment.receipt_number})`,
     });
 
+    await flowChanged(db, staff.tenant_id, invoice.patient_id);
     return {
       invoice: updated,
       payment,
@@ -513,8 +476,8 @@ export const takeDeposit = defineAction({ method: "POST" })
       patientId: z.string().min(1),
       amountKobo,
       funding: z.enum(["cash", "pos", "transfer"]),
-      reference: z.string().max(60).optional(),
-      note: z.string().max(200).optional(),
+      reference: z.string().max(60).refine(noCard, NO_CARD).optional(),
+      note: z.string().max(200).refine(noCard, NO_CARD).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -593,5 +556,6 @@ export const voidInvoice = defineAction({ method: "POST" })
       detail: `${invoice.invoice_number} voided. Reason: ${data.reason}`,
     });
 
+    await flowChanged(db, staff.tenant_id, invoice.patient_id);
     return updated;
   });

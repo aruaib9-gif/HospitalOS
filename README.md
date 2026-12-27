@@ -2,8 +2,8 @@
 
 A multi-tenant hospital information system and EMR for Nigerian healthcare facilities: outpatient
 flow (reception, triage, doctor queue, consultation), patient records, laboratory, radiology,
-pharmacy and stock, billing and cashiering, workforce rostering and credentialing, and a platform
-console for onboarding facilities and subscriptions.
+pharmacy and stock, billing and cashiering, workforce rostering and credentialing, a smart queue with
+waiting screens, a patient portal, and a platform console for onboarding facilities and subscriptions.
 
 **Stack:** [Next.js](https://nextjs.org) 16 (App Router, React 19, plain JavaScript), Next.js route
 handlers for the API, [MongoDB](https://www.mongodb.com) for data and file storage (GridFS),
@@ -18,6 +18,7 @@ npm install
 cp .env.example .env.local     # set MONGODB_URI (and AUTH_SECRET for production)
 npm run db:indexes             # optional, creates the recommended indexes
 npm run dev                    # http://localhost:3000
+npm test                       # rules for the queue, booking, bills, portal and results
 ```
 
 The **first account to sign in** becomes the platform super admin, who then creates facilities
@@ -51,6 +52,18 @@ Google have no password until the person sets one through *Forgot password*.
 `SMS_PROVIDER=twilio` (with `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`). Without one,
 the option is hidden in production. Authenticator apps remain the stronger choice.
 
+**Patient payments:** set `PAYSTACK_SECRET_KEY`, or `FLUTTERWAVE_SECRET_KEY` with `FLUTTERWAVE_WEBHOOK_HASH`. A gateway
+without its keys is not offered. Webhook addresses: `<APP_URL>/api/public-routes/paystack-webhook` and
+`<APP_URL>/api/public-routes/flutterwave-webhook`. Each hospital then adds its own subaccount under *Online payments*.
+
+**Scheduled jobs:** set `CRON_SECRET`. `vercel.json` runs the daily portal job. The five-minute reminder job is started
+by ordinary traffic; point an outside scheduler at `GET /api/cron/portal-tick` with `Authorization: Bearer <CRON_SECRET>`
+to cover quiet hours. On other hosts, schedule `GET /api/cron/portal-daily` once a day as well.
+
+**Upgrading from roster units:** units are now part of departments. Run `npm run migrate:departments` to see what would
+change, then `npm run migrate:departments -- --apply`. It is safe to run again. Until it has run, existing rosters do
+not show their old units.
+
 **MongoDB Atlas:** add the app servers' IP addresses under *Network Access*, and use a database
 user limited to the app's database.
 
@@ -64,15 +77,20 @@ of expired codes.
 | Path | What it is |
 | --- | --- |
 | `src/app/(app)/**/page.jsx` | Signed-in pages. `src/app/(app)/layout.jsx` sends signed-out visitors to `/login` and renders the app shell. |
+| `src/app/(portal)/portal/**` | The patient portal (`/portal`). |
+| `src/app/(public)/*` | Pages opened without signing in: ticket (`/j`), waiting screen (`/display`), document check (`/verify`), portal activation. |
 | `src/app/(auth)/*` | Sign in, create account, forgot / reset password, two-factor setup (`/mfa`). |
 | `src/app/api/hospital/[module]/[action]/route.js` | The hospital API: `POST /api/hospital/<module>/<action>` with `{ "data": … }` runs one action. |
 | `src/server/hospital/*.js` | Business logic. Each `export const x = defineAction(...)` is an API action. |
+| `src/server/portal/*.js` | The same for the patient portal and the staff desks that answer patients. Clients are in `src/lib/portal/`. |
+| `src/server/jobs.js`, `src/app/api/cron/*` | Scheduled work. |
+| `docs/*.md` | How the queue and the portal decide things. |
 | `src/lib/hospital/<module>.js` | Generated browser clients for those actions (`npm run gen:clients`). Other files there are shared reference data, formatting and React Query hooks. |
 | `src/server/action.js` | `defineAction`, the `requireUser` middleware, input validation and error responses. |
 | `src/server/db/store.js` | Entity store over MongoDB: `db.Patient.filter(query, { sort, limit })`, `get`, `create`, `update`, `count`, … One collection per entity. |
 | `src/server/auth/*`, `src/app/api/auth/[action]/route.js` | Accounts: email + password, email verification codes, password reset links, Google sign-in (OAuth + PKCE), MFA by authenticator app (TOTP) or text message (Termii/Twilio), JWT session cookie. |
 | `src/app/api/files/*`, `src/server/files.js` | Private uploads in GridFS, opened through short-lived signed URLs. |
-| `src/app/api/public-routes/*` | Endpoints for other systems: Paystack and payment-link webhooks (HMAC verified), DICOM worklist / PACS bridge, DICOM viewer launch. |
+| `src/app/api/public-routes/*` | Endpoints for other systems: Paystack, Flutterwave and payment-link webhooks (verified), DICOM worklist / PACS bridge, DICOM viewer launch. |
 
 ### Calling the API from a page
 

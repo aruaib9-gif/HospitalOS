@@ -56,7 +56,9 @@ function broadcast(message) {
 }
 
 // Public pages a signed-out tab may stay on.
-const PUBLIC_PATHS = ["/", "/login", "/register", "/forgot-password", "/reset-password", "/mfa"];
+const PUBLIC_PATHS = ["/", "/login", "/register", "/forgot-password", "/reset-password", "/mfa", "/portal/activate", "/portal/arrive"];
+const PUBLIC_PREFIXES = ["/j/", "/display/", "/verify/"]; // ticket page, waiting-room screen, certificate check
+const isPublicPath = (path) => PUBLIC_PATHS.includes(path) || PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
 
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
@@ -70,7 +72,7 @@ export function AuthProvider({ children }) {
     channel.onmessage = (event) => {
       if (event.data?.type !== "signed-out") return;
       clearLocalPatientData();
-      if (PUBLIC_PATHS.includes(window.location.pathname)) {
+      if (isPublicPath(window.location.pathname)) {
         // Reset, not clear: clear() detaches the page's live queries, so it kept showing the old
         // account. Reset drops every cached result and refetches what is on screen, so the page
         // sees it is signed out (/mfa then sends the person to sign in).

@@ -8,6 +8,7 @@ import ErrorNote from "@/components/ui-kit/ErrorNote";
 import StatusPill from "@/components/ui-kit/StatusPill";
 import ReasonDialog from "@/components/pharmacy/ReasonDialog";
 import DispenseDialog from "@/components/pharmacy/DispenseDialog";
+import RepeatReadyButton from "@/components/portal-desk/RepeatReadyButton";
 import { formatDateTime } from "@/lib/hospital/format";
 
 const OPEN = ["active", "partially_dispensed", "prescribed"];
@@ -42,6 +43,7 @@ export default function PrescriptionRow({ order, permissions = [], facility }) {
           <div className="flex flex-wrap items-center gap-1.5">
             <p className="text-[13px] font-medium text-foreground">{order.drug_name}</p>
             {order.is_controlled && <StatusPill tone="danger">controlled</StatusPill>}
+            {order.repeat_of && <StatusPill tone="info">repeat</StatusPill>}
             <StatusPill tone={REVIEW_TONE[order.review_status] || "neutral"}>
               review: {order.review_status}
             </StatusPill>
@@ -93,6 +95,7 @@ export default function PrescriptionRow({ order, permissions = [], facility }) {
               </Button>
             </>
           )}
+          {canPrepare && order.repeat_of && order.status === "active" && order.review_status === "accepted" && <RepeatReadyButton orderId={order.id} />}
           {canPrepare && OPEN.includes(order.status) && order.review_status !== "queried" && order.review_status !== "rejected" && (
             <Button size="sm" onClick={() => setDispensing(true)}>
               Dispense

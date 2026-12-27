@@ -3,6 +3,8 @@
 // Every call is logged, valid or not, and a duplicate delivery is a no-op.
 
 import { getDb } from "@/server/db/store";
+import { readPaystack } from "@/server/hospital/gateway";
+import { failCharge, settleCharge } from "@/server/hospital/settle";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +44,18 @@ export async function POST(request) {
     return Response.json({ status: false, message: "Malformed body" }, { status: 400 });
   }
 
+  // Paystack allows one webhook address per account, so patient payments
+  // and facility subscriptions both arrive here. Patients' come first:
+  // their references are our own, and an unknown one falls through.
+  if (payload?.event === "charge.failed") {
+    await failCharge(db, readPaystack(payload.data));
+    return Response.json({ status: true });
+  }
   if (payload?.event === "charge.success") {
+    const settled = await settleCharge(db, readPaystack(payload.data));
+    if (settled.status === "busy") return Response.json({ status: false, message: "Still being recorded" }, { status: 409 });
+    if (settled.status !== "unknown") return Response.json({ status: true, payment: settled.status });
+
     const result = await pay.activateFromCharge(db, payload.data, { source: "webhook" });
     return Response.json({
       status: true,

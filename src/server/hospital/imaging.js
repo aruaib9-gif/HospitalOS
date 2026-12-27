@@ -10,6 +10,11 @@ import { CRITICAL_CATEGORIES, MODALITIES, MODALITY_META, REPORT_TEMPLATES, modal
 // anything used outside a handler must not come from a server-only module.
 const asArray = (res) => (Array.isArray(res) ? res : res?.items || []);
 const isoNow = () => new Date().toISOString();
+// Moves the patient's visit on after an imaging change.
+const updateFlow = async (db, staff, patientId) => {
+  const { flowChanged } = await import("@/server/hospital/imagingDependencies");
+  await flowChanged(db, staff.tenant_id, patientId);
+};
 const lagosDay = (iso) =>
   new Date(iso || Date.now()).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
 
@@ -396,6 +401,7 @@ export const requestImaging = defineAction({ method: "POST" })
       });
     }
 
+    await updateFlow(db, staff, patient.id);
     return {
       orders,
       invoice_id: charge.invoice?.id || "",
@@ -439,6 +445,7 @@ export const cancelImagingOrder = defineAction({ method: "POST" })
         reversal.reversed ? ` — ${reversal.reversed} charge reversed` : ""
       }`,
     });
+    await updateFlow(db, staff, order.patient_id);
     return updated;
   });
 
@@ -474,6 +481,7 @@ export const markNotPerformed = defineAction({ method: "POST" })
       purpose: "study not performed",
       detail: `${order.procedure_name} not performed — ${label}${data.note ? `: ${data.note}` : ""}`,
     });
+    await updateFlow(db, staff, order.patient_id);
     return updated;
   });
 
@@ -535,6 +543,7 @@ export const decidePreauth = defineAction({ method: "POST" })
         severity: "warning",
       });
     }
+    await updateFlow(db, staff, order.patient_id);
     return updated;
   });
 
@@ -668,6 +677,7 @@ export const scheduleStudy = defineAction({ method: "POST" })
       purpose: "scheduling",
       detail: `${order.procedure_name} scheduled in ${room.name} for ${when.toISOString()}`,
     });
+    await updateFlow(db, staff, order.patient_id);
     return updated;
   });
 
@@ -870,6 +880,7 @@ export const decideHeldStudy = defineAction({ method: "POST" })
       }`,
     });
 
+    await updateFlow(db, staff, order.patient_id);
     return { order: updated, checklist, blocks };
   });
 
@@ -979,6 +990,7 @@ export const attachStudyImages = defineAction({ method: "POST" })
         order.accession_number || order.order_number
       }`,
     });
+    await updateFlow(db, staff, order.patient_id);
     return { order: updated, documents: asArray(documents) };
   });
 

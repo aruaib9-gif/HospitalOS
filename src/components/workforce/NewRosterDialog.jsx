@@ -47,7 +47,7 @@ export default function NewRosterDialog({ units, onClose }) {
           <DialogTitle>New roster</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <Field label="Unit">
+          <Field label="Department">
             <SelectField className={inputClass} value={form.unitId} onChange={(e) => set("unitId", e.target.value)}>
               {units.map((u) => (
                 <option key={u.id} value={u.id}>{u.name}</option>

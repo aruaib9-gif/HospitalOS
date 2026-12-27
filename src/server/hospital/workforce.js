@@ -5,8 +5,16 @@ import "server-only";
 import { AccessError, asList } from "@/server/hospital/access";
 import { ROLE_MAP } from "@/lib/hospital/rbac";
 
-// The role a person actually holds, taken from their assignments and ranked so
-// a doctor who also manages radiology still counts as a doctor for licensing.
+// The role a person works a shift in, taken from their assignments. Hands-on
+// clinical roles come before clinical management, and both before office roles,
+// so a doctor who is also hospital admin is rostered and licensed as a doctor.
+const MANAGES = ["medical_director", "head_of_nursing"];
+const shiftRank = (key) => {
+  const role = ROLE_MAP[key];
+  const tier = !role?.is_clinical ? 200 : MANAGES.includes(key) ? 100 : 0;
+  return tier + (role?.rank ?? 99);
+};
+
 export async function staffRoleMap(db, tenantId) {
   const rows = asList(
     await db.UserRoleAssignment.filter(
@@ -17,7 +25,7 @@ export async function staffRoleMap(db, tenantId) {
   const map = new Map();
   for (const row of rows) {
     const current = map.get(row.staff_id);
-    const rank = ROLE_MAP[row.role_key]?.rank ?? 99;
+    const rank = shiftRank(row.role_key);
     if (!current || rank < current.rank) {
       map.set(row.staff_id, { role_key: row.role_key, rank, branch_id: row.branch_id || "" });
     }

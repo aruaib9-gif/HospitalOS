@@ -57,8 +57,7 @@ export const dayKey = (iso) =>
 export const randomToken = () =>
   `${crypto.randomUUID().replace(/-/g, "")}${Math.random().toString(36).slice(2, 10)}`;
 
-export const branchScope = (staff) =>
-  staff.branchIds ? { branch_id: { $in: staff.branchIds } } : {};
+export { branchScope } from "@/server/hospital/access";
 
 export async function ensureSeed(db, tenantId) {
   const [procedures, rooms, settings] = await Promise.all([

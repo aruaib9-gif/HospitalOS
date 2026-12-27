@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { DEFAULTS } from "@/server/db/defaults";
 import { getMongoDb } from "@/server/db/mongo";
 
 // A small repository over one MongoDB collection per entity (Patient, Invoice, ...).
@@ -35,6 +36,20 @@ function withoutSystemFields(data = {}) {
     out[key] = value;
   }
   return out;
+}
+
+// A new record's fields: its type's defaults, then what the caller gave.
+const withDefaults = (name, data) => ({ ...structuredClone(DEFAULTS[name] || {}), ...withoutSystemFields(data) });
+
+// Cursors go out to browsers and come back, so what returns is checked: a plain value and an id.
+function readCursor(cursor) {
+  try {
+    const { v, id } = JSON.parse(Buffer.from(String(cursor), "base64url").toString("utf8"));
+    if (typeof id === "string" && (v === null || ["string", "number", "boolean"].includes(typeof v))) return { v, id };
+  } catch {
+    // falls through to the error below
+  }
+  throw Object.assign(new Error("That page link is not valid. Refresh and try again."), { status: 400, code: "BAD_CURSOR" });
 }
 
 // "-created_date" -> { created_date: -1 }; "name" -> { name: 1 }; also accepts arrays and objects.
@@ -102,6 +117,28 @@ export class EntityStore {
     return docs.map(toRecord);
   }
 
+  // One page of a longer list: `{ items, has_more, next_cursor }`. Pass next_cursor back as
+  // `cursor` for the next page. Works from the last row seen, so rows added or removed in
+  // between never make it skip or repeat any. Sorts by one field.
+  async page(query = {}, { sort = "created_date", limit = 50, cursor } = {}) {
+    const [[field, direction]] = Object.entries(toSort(sort));
+    const col = await this.collection();
+    let where = query || {};
+    if (cursor) {
+      const { v, id } = readCursor(cursor);
+      const tie = { [field]: v, _id: { $gt: id } };
+      // Rows without a value sort first going up and last going down.
+      const after = direction > 0 ? (v === null ? { [field]: { $ne: null } } : { [field]: { $gt: v } }) : v === null ? null : { $or: [{ [field]: { $lt: v } }, { [field]: null }] };
+      where = { $and: [where, { $or: [tie, ...(after ? [after] : [])] }] };
+    }
+    const docs = await col.find(where).sort({ [field]: direction, _id: 1 }).limit(limit + 1).toArray();
+    const items = docs.slice(0, limit).map(toRecord);
+    const has_more = docs.length > limit;
+    const last = items.at(-1);
+    const next_cursor = has_more ? Buffer.from(JSON.stringify({ v: last[field] ?? null, id: last.id })).toString("base64url") : null;
+    return { items, has_more, next_cursor };
+  }
+
   list(optsOrSort, limitArg, skipArg) {
     return this.filter({}, optsOrSort, limitArg, skipArg);
   }
@@ -123,7 +160,7 @@ export class EntityStore {
     const col = await this.collection();
     const id = randomUUID();
     const at = nowIso();
-    const doc = { ...withoutSystemFields(data), _id: id, id, created_date: at, updated_date: at };
+    const doc = { ...withDefaults(this.name, data), _id: id, id, created_date: at, updated_date: at };
     await col.insertOne(doc);
     return toRecord(doc);
   }
@@ -134,7 +171,7 @@ export class EntityStore {
     const at = nowIso();
     const docs = rows.map((data) => {
       const id = randomUUID();
-      return { ...withoutSystemFields(data), _id: id, id, created_date: at, updated_date: at };
+      return { ...withDefaults(this.name, data), _id: id, id, created_date: at, updated_date: at };
     });
     await col.insertMany(docs, { ordered: true });
     return docs.map(toRecord);
@@ -152,7 +189,20 @@ export class EntityStore {
   async updateMany(query = {}, patch = {}) {
     const col = await this.collection();
     const result = await col.updateMany(query, toUpdate(patch));
-    return { matched: result.matchedCount, modified: result.modifiedCount };
+    // `updated` is how many rows the change was applied to: callers that claim a row with a
+    // conditional update ("only if still open") check it to learn whether they won.
+    return { matched: result.matchedCount, modified: result.modifiedCount, updated: result.matchedCount };
+  }
+
+  // Applies a different patch to each row: `[{ id, ...fields }]`.
+  async bulkUpdate(rows = []) {
+    if (!rows.length) return { updated: 0 };
+    const col = await this.collection();
+    const result = await col.bulkWrite(
+      rows.map(({ id, ...patch }) => ({ updateOne: { filter: { _id: String(id) }, update: toUpdate(patch) } })),
+      { ordered: false },
+    );
+    return { updated: result.matchedCount };
   }
 
   async delete(id) {
@@ -174,16 +224,18 @@ export class EntityStore {
   }
 
   // `aggregate({ groupBy: "tenant_id", query })` -> { rows: [{ tenant_id, count }] }.
+  // `sum: ["rating"]` and `avg: ["rating"]` add `sum_rating` and `avg_rating` to each row.
   // An array is run as a MongoDB aggregation pipeline.
   async aggregate(spec = {}) {
     const col = await this.collection();
     if (Array.isArray(spec)) return col.aggregate(spec).toArray();
-    const { groupBy, query = {} } = spec;
+    const { groupBy, query = {}, sum = [], avg = [] } = spec;
+    const totals = [...sum.map((f) => [`sum_${f}`, { $sum: `$${f}` }]), ...avg.map((f) => [`avg_${f}`, { $avg: `$${f}` }])];
     if (!groupBy) return { rows: [{ count: await col.countDocuments(query) }] };
     const rows = await col
-      .aggregate([{ $match: query }, { $group: { _id: `$${groupBy}`, count: { $sum: 1 } } }])
+      .aggregate([{ $match: query }, { $group: { _id: `$${groupBy}`, count: { $sum: 1 }, ...Object.fromEntries(totals) } }])
       .toArray();
-    return { rows: rows.map((row) => ({ [groupBy]: row._id, count: row.count })) };
+    return { rows: rows.map(({ _id, ...row }) => ({ ...row, [groupBy]: _id })) };
   }
 }
 

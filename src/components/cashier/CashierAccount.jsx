@@ -17,6 +17,7 @@ import PaymentDialog from "@/components/billing/PaymentDialog";
 import PaymentLinkDialog from "@/components/billing/PaymentLinkDialog";
 import DiscountDialog from "@/components/billing/DiscountDialog";
 import AccountReceipts from "@/components/cashier/AccountReceipts";
+import CashierPackages from "@/components/cashier/CashierPackages";
 import SelectField from "@/components/ui/select-field";
 
 const INVOICE_TONE = { open: "warning", part_paid: "info", paid: "success", void: "neutral" };
@@ -174,6 +175,8 @@ export default function CashierAccount({ patient, permissions, facilityName }) {
           <DepositForm patientId={person.id} />
         </Panel>
       )}
+
+      <CashierPackages patientId={person.id} canChange={permissions?.has("billing.write")} />
 
       <Panel title="Invoices" meta={`${invoices.length}`}>
         {invoices.length === 0 ? (

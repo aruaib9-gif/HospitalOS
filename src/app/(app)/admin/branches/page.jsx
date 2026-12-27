@@ -14,6 +14,7 @@ import Field, { inputClass } from "@/components/ui-kit/Field";
 import StatusPill from "@/components/ui-kit/StatusPill";
 import { useOrg } from "@/lib/hospital/queries";
 import { saveBranch } from "@/lib/hospital/org";
+import { refreshSetup } from "@/lib/hospital/refresh";
 import SelectField from "@/components/ui/select-field";
 
 
@@ -34,7 +35,7 @@ function BranchesPage() {
     setBusy(true);
     try {
       await save({ data: { ...form, id: form.id || undefined } });
-      await queryClient.invalidateQueries({ queryKey: ["hos", "org"] });
+      await refreshSetup(queryClient);
       await queryClient.invalidateQueries({ queryKey: ["hos", "workspace"] });
       toast.success(form.id ? "Branch updated." : "Branch created.");
       setForm(EMPTY);

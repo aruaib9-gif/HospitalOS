@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAction } from "@/lib/rpc";
 import { toast } from "sonner";
+import { refreshSetup } from "@/lib/hospital/refresh";
 import { removeAssignment, saveAssignment } from "@/lib/hospital/roster";
 import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
@@ -34,7 +35,7 @@ export default function AssignDialog({ roster, staff, templates, assignment, ini
         },
       }),
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ["hos", "workforce"] });
+      refreshSetup(queryClient);
       if (result.warnings?.length) {
         toast.warning(`Saved with ${result.warnings.length} rule warning: ${result.warnings[0]}`);
       } else {
@@ -47,7 +48,7 @@ export default function AssignDialog({ roster, staff, templates, assignment, ini
   const removal = useMutation({
     mutationFn: () => remove({ data: { assignmentId: assignment.id } }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["hos", "workforce"] });
+      refreshSetup(queryClient);
       toast.success("Shift removed");
       onClose();
     },

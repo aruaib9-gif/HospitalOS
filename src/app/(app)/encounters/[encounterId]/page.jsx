@@ -13,6 +13,8 @@ import NoteEditor from "@/components/consult/NoteEditor";
 import SignedNotes from "@/components/consult/SignedNotes";
 import PlanPane from "@/components/consult/PlanPane";
 import TabWarning from "@/components/consult/TabWarning";
+import AmendmentsPanel from "@/components/portal-desk/service/AmendmentsPanel";
+import PatientDocumentsPanel from "@/components/portal-desk/PatientDocumentsPanel";
 import LabOrderPanel from "@/components/encounter/LabOrderPanel";
 import ImagingRequestPanel from "@/components/imaging/ImagingRequestPanel";
 import PrescriptionPanel from "@/components/encounter/PrescriptionPanel";
@@ -136,6 +138,7 @@ function ConsultationWorkspace() {
         <div className="space-y-4">
           <NoteEditor data={data} encounterId={encounterId} />
           <SignedNotes data={data} encounterId={encounterId} />
+          <AmendmentsPanel patientId={data.encounter.patient_id} encounterId={encounterId} />
         </div>
 
         <div className="space-y-4">
@@ -166,6 +169,7 @@ function ConsultationWorkspace() {
               />
             )}
           </PlanPane>
+          <PatientDocumentsPanel encounterId={encounterId} />
         </div>
       </div>
     </div>

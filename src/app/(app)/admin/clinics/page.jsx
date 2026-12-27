@@ -6,6 +6,8 @@ import { CalendarPlus, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
 import { retireSchedule } from "@/lib/hospital/clinics";
 import { useClinics } from "@/lib/hospital/queries";
+import { refreshSetup } from "@/lib/hospital/refresh";
+import StatusPill from "@/components/ui-kit/StatusPill";
 import PageHeader from "@/components/ui-kit/PageHeader";
 import Panel from "@/components/ui-kit/Panel";
 import Empty from "@/components/ui-kit/Empty";
@@ -25,8 +27,7 @@ function ClinicsPage() {
   const mutation = useMutation({
     mutationFn: (scheduleId) => retire({ data: { scheduleId } }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["hos", "clinics"] });
-      queryClient.invalidateQueries({ queryKey: ["hos", "sessions"] });
+      refreshSetup(queryClient);
       toast.success("Session retired");
     },
   });
@@ -34,16 +35,18 @@ function ClinicsPage() {
   const clinics = data?.clinics || [];
   const schedules = data?.schedules || [];
   const clinicians = data?.clinicians || [];
+  const departments = data?.departments || [];
 
   return (
     <div className="mx-auto w-full max-w-[1100px] px-4 py-6 sm:px-6 lg:px-9 lg:py-9">
       <PageHeader
         eyebrow="Administration"
         title="Clinics & sessions"
-        description="A clinic gives the queue its ticket prefix. A session makes slots bookable for a clinician on a weekday."
+        description="A clinic gives the queue its ticket prefix. A session makes slots bookable on a weekday, on dates the doctor is on the published roster."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ClinicDialog
+              departments={departments}
               trigger={
                 <Button variant="outline">
                   <Stethoscope className="h-3.5 w-3.5" strokeWidth={2} />
@@ -98,7 +101,7 @@ function ClinicsPage() {
               <Panel
                 key={clinic.id}
                 title={clinic.name}
-                meta={`${clinic.code} · ${clinic.status}`}
+                meta={`${clinic.code} · ${clinic.department || "no department"} · ${clinic.status}`}
                 action={
                   <div className="flex items-center gap-1.5">
                     <ScheduleDialog
@@ -113,6 +116,7 @@ function ClinicsPage() {
                     />
                     <ClinicDialog
                       clinic={clinic}
+                      departments={departments}
                       trigger={
                         <Button size="sm" variant="ghost">
                           Edit
@@ -139,6 +143,7 @@ function ClinicsPage() {
                         <span className="min-w-0 flex-1 truncate text-[12.5px]">
                           {session.clinician_name || "Clinician"}
                         </span>
+                        {!session.rostered && <StatusPill tone="warning">Not on the roster, closed to bookings</StatusPill>}
                         <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
                           {session.slot_minutes} min · cap {session.capacity}
                         </span>

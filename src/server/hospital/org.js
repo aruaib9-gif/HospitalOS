@@ -131,12 +131,30 @@ export const saveDepartment = defineAction({ method: "POST" })
       status: data.status || "active",
     };
 
+    const all = asList(await db.Department.filter({ tenant_id: staff.tenant_id }, { limit: 200 })).filter((d) => d.id !== data.id);
+    const twin = all.find((d) => d.code === payload.code || d.name.trim().toLowerCase() === payload.name.toLowerCase());
+    if (twin) {
+      throw Object.assign(new Error(`${twin.name} (${twin.code}) already uses that name or code.`), { status: 409 });
+    }
+    if (data.id && payload.status === "inactive" && (await db.Clinic.count({ tenant_id: staff.tenant_id, department_id: data.id, status: "active" }))) {
+      throw Object.assign(new Error("A clinic still belongs to this department. Move or close the clinic first."), { status: 400 });
+    }
+
     if (data.id) {
       const existing = await db.Department.get(data.id).catch(() => null);
       if (!existing || existing.tenant_id !== staff.tenant_id) {
         throw Object.assign(new Error("Department not found."), { status: 404 });
       }
       const updated = await db.Department.update(existing.id, payload);
+      if (existing.name !== payload.name) {
+        // These keep the name beside the link, so it follows the rename.
+        const named = { tenant_id: staff.tenant_id, unit_id: existing.id };
+        await Promise.all([
+          db.Roster.updateMany(named, { $set: { unit_name: payload.name } }),
+          db.ShiftTemplate.updateMany(named, { $set: { unit_name: payload.name } }),
+          db.Clinic.updateMany({ tenant_id: staff.tenant_id, department_id: existing.id }, { $set: { department: payload.name } }),
+        ]);
+      }
       await writeAudit(db, staff, {
         action: "department_create",
         resourceType: "Department",

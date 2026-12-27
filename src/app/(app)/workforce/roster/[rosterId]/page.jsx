@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAction } from "@/lib/rpc";
 import { toast } from "sonner";
+import { refreshSetup } from "@/lib/hospital/refresh";
 import { ArrowLeft, Lock, Sparkles } from "lucide-react";
 import PageHeader from "@/components/ui-kit/PageHeader";
 import Panel from "@/components/ui-kit/Panel";
@@ -28,7 +29,7 @@ function RosterPage() {
   const [dialog, setDialog] = useState(null);
   const [overrideReason, setOverrideReason] = useState("");
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["hos", "workforce"] });
+  const refresh = () => refreshSetup(queryClient);
 
   const suggestMutation = useMutation({
     mutationFn: () => suggest({ data: { rosterId } }),

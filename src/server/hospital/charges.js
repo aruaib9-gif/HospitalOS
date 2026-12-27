@@ -5,6 +5,9 @@ import "server-only";
 // share (claimable) and the patient's share (invoiced). Charges are never
 // edited in place — a cancelled order reverses them and the reversal is kept.
 import { asList, writeAudit } from "@/server/hospital/access";
+import { depositBalanceOf, loadLedger, nextReceiptNumber } from "@/server/hospital/account";
+import { accountTotals, coveringPackage, depositBalance } from "@/lib/hospital/accountCore";
+import { livePackages } from "@/server/hospital/packageRules";
 
 const LAGOS = "Africa/Lagos";
 
@@ -30,14 +33,7 @@ export async function nextInvoiceNumber(db, tenantId) {
   return `INV-${stamp}-${String(count + 1).padStart(4, "0")}`;
 }
 
-// Sequential per branch. A receipt number is never reused, even after a void.
-export async function nextReceiptNumber(db, tenantId, branchId, prefix = "RCP") {
-  const count = await db.Payment.count({
-    tenant_id: tenantId,
-    branch_id: branchId || "",
-  });
-  return `${prefix}-${String(count + 1).padStart(6, "0")}`;
-}
+export { depositBalanceOf, nextReceiptNumber };
 
 // ---------------------------------------------------------------------------
 // Seed: price lists per payer, and a starting service catalogue
@@ -175,6 +171,7 @@ async function openInvoiceFor(db, tenantId, patientId, encounterId) {
         patient_id: patientId,
         encounter_id: encounterId || "",
         status: { $in: ["open", "part_paid"] },
+        notes: { $ne: "Package instalment" },
       },
       { sort: "-created_date", limit: 1 },
     ),
@@ -197,6 +194,7 @@ export async function postCharges(db, staff, { patient, encounter, source, lines
   const coverage = Number(list?.coverage_percent) || 0;
   const now = new Date().toISOString();
 
+  const owned = await livePackages(db, tenantId, patient.id);
   const priced = [];
   for (const raw of lines || []) {
     const quantity = Number(raw.quantity) || 1;
@@ -213,8 +211,17 @@ export async function postCharges(db, staff, { patient, encounter, source, lines
         code = code || tariff.code;
       }
     }
-    if (unit <= 0 || !name) continue;
+    const codes = [raw.code, code, raw.category === "consultation" && `visit:${encounter?.department || ""}`].filter(Boolean);
+    const paidBy = coveringPackage(owned.packages, owned.used, codes, quantity, lagosDay());
+    if ((unit <= 0 && !paidBy) || !name) continue;
     const amount = Math.round(unit * quantity);
+    if (paidBy) {
+      // Counted at once, so two of the same service in one order cannot both
+      // take the last one.
+      owned.used.push({ package_id: paidBy.pkg.id, package_code: paidBy.code, quantity, status: "paid" });
+      priced.push({ quantity, name, code, category: raw.category || "other", sourceId: raw.sourceId || source?.id || "", unit, amount, covered: 0, patientPortion: 0, paidBy });
+      continue;
+    }
     const covered = Math.round((amount * coverage) / 100);
     priced.push({
       quantity,
@@ -251,11 +258,14 @@ export async function postCharges(db, staff, { patient, encounter, source, lines
       amount_kobo: p.amount,
       payer_type: patient.payer_type || "self_pay",
       payer_name: patient.hmo_name || "",
-      coverage_percent: coverage,
+      coverage_percent: p.paidBy ? 0 : coverage,
       covered_kobo: p.covered,
       patient_kobo: p.patientPortion,
+      package_id: p.paidBy?.pkg.id || "",
+      package_code: p.paidBy?.code || "",
+      package_name: p.paidBy?.pkg.name || "",
       price_list_id: list?.id || "",
-      status: "billed",
+      status: p.paidBy ? "paid" : "billed",
       invoice_id: "",
       posted_by_name: staff.full_name,
       posted_at: now,
@@ -358,7 +368,8 @@ export async function reverseChargesForSource(db, staff, { sourceType, sourceIds
         tenant_id: staff.tenant_id,
         source_type: sourceType,
         source_id: { $in: ids },
-        status: { $in: ["pending", "billed"] },
+        // A package item is "paid" from the start and goes back to the package.
+        $or: [{ status: { $in: ["pending", "billed"] } }, { status: "paid", package_id: { $gt: "" } }],
       },
       { limit: 100 },
     ),
@@ -426,66 +437,15 @@ export async function reverseChargesForSource(db, staff, { sourceType, sourceIds
 // Patient account statement (finance-safe: services and amounts only)
 // ---------------------------------------------------------------------------
 
-export async function depositBalanceOf(db, tenantId, patientId) {
-  const rows = asList(
-    await db.Payment.filter(
-      { tenant_id: tenantId, patient_id: patientId },
-      { sort: "-received_at", limit: 300 },
-    ),
-  );
-  return rows.reduce((sum, p) => {
-    const amount = Number(p.amount_kobo) || 0;
-    if (p.type === "deposit") return sum + amount;
-    if (p.type === "settlement" && p.funding === "deposit") return sum - amount;
-    if (p.type === "refund" && p.funding === "deposit") return sum + amount;
-    return sum;
-  }, 0);
-}
-
+// Totals come from the whole ledger; only the lists are cut short.
 export async function getPatientAccount(db, staff, patient) {
-  const tenantId = staff.tenant_id;
-  const [chargeRows, invoiceRows, paymentRows] = await Promise.all([
-    db.Charge.filter(
-      { tenant_id: tenantId, patient_id: patient.id },
-      { sort: "-posted_at", limit: 60 },
-    ),
-    db.Invoice.filter(
-      { tenant_id: tenantId, patient_id: patient.id },
-      { sort: "-issued_at", limit: 30 },
-    ),
-    db.Payment.filter(
-      { tenant_id: tenantId, patient_id: patient.id },
-      { sort: "-received_at", limit: 40 },
-    ),
-  ]);
-
-  const charges = asList(chargeRows);
-  const invoices = asList(invoiceRows);
-  const payments = asList(paymentRows);
-
+  const ledger = await loadLedger(db, staff.tenant_id, patient.id);
   return {
     patient: safePatient(patient),
-    charges,
-    invoices,
-    payments,
-    deposit_balance_kobo: await depositBalanceOf(db, tenantId, patient.id),
-    totals: {
-      charged_kobo: charges
-        .filter((c) => c.status !== "reversed")
-        .reduce((sum, c) => sum + (Number(c.amount_kobo) || 0), 0),
-      covered_kobo: charges
-        .filter((c) => ["billed", "claimed"].includes(c.status))
-        .reduce((sum, c) => sum + (Number(c.covered_kobo) || 0), 0),
-      outstanding_kobo: invoices
-        .filter((i) => ["open", "part_paid"].includes(i.status))
-        .reduce((sum, i) => sum + (Number(i.balance_kobo) || 0), 0),
-      paid_kobo: payments
-        .reduce((sum, p) => {
-          const amount = Number(p.amount_kobo) || 0;
-          if (p.type === "refund") return sum - amount;
-          if (p.type === "settlement") return sum + amount;
-          return sum;
-        }, 0),
-    },
+    charges: ledger.charges.slice(0, 60),
+    invoices: ledger.invoices.slice(0, 30),
+    payments: ledger.payments.slice(0, 40),
+    deposit_balance_kobo: depositBalance(ledger.payments),
+    totals: accountTotals(ledger),
   };
 }

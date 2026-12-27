@@ -44,6 +44,7 @@ export const getTeam = defineAction({ method: "GET" })
         is_active: !!p.is_active,
         user_id: p.user_id || "",
         primary_branch_id: p.primary_branch_id || "",
+        department_id: p.home_unit_id || "",
         professional_body: p.professional_body || "",
         licence_number: p.licence_number || "",
         licence_expiry: p.licence_expiry || "",
@@ -62,7 +63,7 @@ export const getTeam = defineAction({ method: "GET" })
           })),
       })),
       branches: branchList.map((b) => ({ id: b.id, name: b.name })),
-      departments: deptList.map((d) => ({ id: d.id, name: d.name })),
+      departments: deptList.filter((d) => d.status !== "inactive").map((d) => ({ id: d.id, name: d.name })),
       roles: ASSIGNABLE_ROLES.map((r) => ({ key: r.key, name: r.name, is_clinical: r.is_clinical })),
     };
   });
@@ -124,6 +125,7 @@ export const inviteStaff = defineAction({ method: "POST" })
       full_name: data.full_name.trim(),
       phone: data.phone || "",
       primary_branch_id: data.branch_id || "",
+      home_unit_id: data.department_id || "",
       professional_body: data.professional_body || "",
       licence_number: data.licence_number || "",
       licence_expiry: data.licence_expiry || "",
@@ -251,6 +253,7 @@ export const updateStaff = defineAction({ method: "POST" })
       licence_number: z.string().max(60).optional(),
       licence_expiry: z.string().max(20).optional(),
       primary_branch_id: z.string().max(60).optional(),
+      home_unit_id: z.string().max(60).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -258,8 +261,13 @@ export const updateStaff = defineAction({ method: "POST" })
     const { staff } = await authorize(db, context.user, { action: "staff.role.assign" });
     const target = await staffOr404(db, data.staff_id, staff.tenant_id);
 
+    if (data.home_unit_id) {
+      const department = await db.Department.get(data.home_unit_id).catch(() => null);
+      if (!department || department.tenant_id !== staff.tenant_id) throw Object.assign(new Error("Department not found."), { status: 404 });
+    }
+
     const patch = {};
-    for (const key of ["full_name", "phone", "professional_body", "licence_number", "licence_expiry", "primary_branch_id"]) {
+    for (const key of ["full_name", "phone", "professional_body", "licence_number", "licence_expiry", "primary_branch_id", "home_unit_id"]) {
       if (data[key] !== undefined) patch[key] = data[key];
     }
 

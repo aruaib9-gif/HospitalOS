@@ -31,6 +31,7 @@ const EMPTY = {
   quantity: "",
   indication: "",
   instructions: "",
+  repeatable: false,
 };
 
 const STATUS_TONE = {
@@ -111,6 +112,7 @@ export default function PrescriptionPanel({
     quantity: Number(form.quantity),
     indication: form.indication || undefined,
     instructions: form.instructions || undefined,
+    repeatable: form.repeatable,
     ...extra,
   });
 
@@ -334,6 +336,13 @@ export default function PrescriptionPanel({
               <input className={inputClass} value={form.instructions} onChange={set("instructions")} placeholder="after food" />
             </Field>
           </div>
+
+          {medication && !medication.is_controlled && (
+            <label className="flex items-center gap-2 text-[12px]">
+              <input type="checkbox" checked={form.repeatable} onChange={(event) => setForm((prev) => ({ ...prev, repeatable: event.target.checked }))} />
+              The patient may ask for a repeat in the portal
+            </label>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <Button

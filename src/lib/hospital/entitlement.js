@@ -25,6 +25,8 @@ const READ_ONLY_ACTIONS = new Set([
   "patient.read_demographics",
   "patient.read_restricted",
   "opd.view",
+  "flow.board",
+  "flow.report",
   "emr.view",
   "lab.view",
   "imaging.view",
@@ -36,6 +38,10 @@ const READ_ONLY_ACTIONS = new Set([
   "patient_data.export",
   "breakglass.invoke",
   "breakglass.review",
+  // Patients still write in, and data requests still have a legal deadline.
+  "message.handle",
+  "complaint.manage",
+  "datarequest.manage",
 ]);
 
 // Safety: software must never turn a patient away. In restricted state a

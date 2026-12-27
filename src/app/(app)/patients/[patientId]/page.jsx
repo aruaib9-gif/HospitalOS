@@ -11,7 +11,8 @@ import Button from "@/components/ui-kit/Button";
 import StatusPill from "@/components/ui-kit/StatusPill";
 import BreakGlassPanel from "@/components/patient/BreakGlassPanel";
 import StartEncounterDialog from "@/components/patient/StartEncounterDialog";
-import { usePatient } from "@/lib/hospital/queries";
+import AmendmentsPanel from "@/components/portal-desk/service/AmendmentsPanel";
+import { usePatient, useWorkspace } from "@/lib/hospital/queries";
 import { ageFrom, formatDateTime } from "@/lib/hospital/format";
 
 
@@ -48,6 +49,7 @@ function VitalsRow({ label, value, unit }) {
 function PatientChart() {
   const { patientId } = useParams();
   const { data, isLoading, error } = usePatient(patientId);
+  const readsRecord = !!useWorkspace().data?.permissions?.includes("emr.view");
 
   if (data?.restrictedBlocked) {
     return <BreakGlassPanel patientId={patientId} />;
@@ -128,6 +130,7 @@ function PatientChart() {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="flex flex-col gap-4">
+          {readsRecord && <AmendmentsPanel patientId={patientId} />}
           <Panel title="Encounters" meta={`${encounters.length}`}>
             {encounters.length === 0 ? (
               <Empty title="No encounters yet" hint="Start an encounter to begin clinical documentation." />
