@@ -67,7 +67,7 @@ export const DEFAULTS = {
   PatientSubmission: {"substance": "", "reaction": "", "text": "", "file_uri": "", "mime": "", "size_bytes": 0, "status": "submitted", "reviewed_by_id": "", "reviewed_by_name": "", "reviewed_at": "", "review_note": "", "allergy_id": "", "document_id": ""},
   Payment: {"type": "settlement", "funding": "cash", "amount_kobo": 0, "currency": "NGN", "payer_id": "", "payer_name": "", "gateway_id": "", "gateway_line": 0, "status": "verified"},
   PaymentEvent: {"provider": "paystack", "source": "webhook", "signature_valid": false, "processed": false},
-  PaymentSetting: {"online": false, "paystack_subaccount": "", "paystack_name": "", "flutterwave_subaccount": "", "own_accounts": false, "updated_by_name": ""},
+  PaymentSetting: {"online": false, "paystack_subaccount": "", "paystack_name": "", "paystack_live": null, "bank_code": "", "bank_name": "", "bank_account_name": "", "bank_last4": "", "bank_set_at": "", "bank_set_by_name": "", "bank_busy_at": "", "flutterwave_subaccount": "", "own_accounts": false, "updated_by_name": ""},
   Permission: {"is_clinical": false},
   PharmacyStore: {"kind": "main", "is_active": true},
   PhoneChange: {"code_hash": "", "attempts": 0, "status": "open"},

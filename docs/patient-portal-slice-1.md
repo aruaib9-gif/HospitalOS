@@ -9,7 +9,7 @@ Rules: `src/lib/hospital/bookingCore.js` (pure, `node --test tests/booking.test.
 - **Deposit.** Counts verified money on the hospital account. The same money cannot support two bookings.
 - **HMO rule.** Checks that an HMO name and member number are on record. It does not ask the HMO.
 - **Check-in** opens 60 minutes before and closes 60 minutes after, and needs the entrance code. The code proves only that someone has it: a photo of it works from home until it is replaced.
-- **Journey.** Uses the same rows and `patientView` as the ticket page and staff board, refreshed every 10 seconds.
+- **Journey.** Uses the same rows and `patientView` as the ticket page and staff board, refreshed every 10 seconds, or every 4 while a payment is open.
 - **Messages.** All go through `sendToPatient`: preference, then the first connected channel of WhatsApp, SMS, email, else portal only. Marketing needs an explicit yes. Text providers plug into `TEXT_SENDERS`.
 - **Submissions** never touch the record. Accepting an allergy (needs `emr.write`) creates it.
 - **Consents** are only ever added, never edited. Changing a text in `consentText.js` needs a new version, which asks patients again.

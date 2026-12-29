@@ -54,7 +54,15 @@ the option is hidden in production. Authenticator apps remain the stronger choic
 
 **Patient payments:** set `PAYSTACK_SECRET_KEY`, or `FLUTTERWAVE_SECRET_KEY` with `FLUTTERWAVE_WEBHOOK_HASH`. A gateway
 without its keys is not offered. Webhook addresses: `<APP_URL>/api/public-routes/paystack-webhook` and
-`<APP_URL>/api/public-routes/flutterwave-webhook`. Each hospital then adds its own subaccount under *Online payments*.
+`<APP_URL>/api/public-routes/flutterwave-webhook`. Under *Online payments* the
+hospital administrator picks a bank and types the account number; the bank's own name for the account is shown, and on
+confirmation a Paystack subaccount is created for the hospital. Changing the account updates that same subaccount, needs a
+sign-in from the last 15 minutes, is audited and is emailed to every administrator. Only the last 4 digits are kept.
+`PAYSTACK_PLATFORM_PERCENT` is HospitalOS's share of each patient payment (default 0). It is applied when an account is
+connected or changed. A Flutterwave subaccount ID is still typed in by hand.
+
+**Subscriptions:** hospitals pay for their plan with Paystack under *Subscription*, using the same key and webhook. The price
+is worked out in `src/lib/hospital/subscriptionQuote.js` for both the page and the charge. Renewal is not automatic.
 
 **Scheduled jobs:** set `CRON_SECRET`. `vercel.json` runs the daily portal job. The five-minute reminder job is started
 by ordinary traffic; point an outside scheduler at `GET /api/cron/portal-tick` with `Authorization: Bearer <CRON_SECRET>`

@@ -50,6 +50,11 @@ export default function BillDetail({ person, account, billId }) {
         <h2 className="text-[20px] font-semibold">Bill, {longDay(dayOf(bill.at))}</h2>
         <p className="text-[15px] text-muted-foreground">{bill.numbers.join(", ")}</p>
         <p className="mt-1 text-[18px] font-medium">{billState(bill)}</p>
+        {bill.unconfirmed && !bill.confirming && (
+          <p className="mt-2 rounded-xl bg-muted px-4 py-3 text-[15px]">
+            Not confirmed. Contact the cashier{account.phone && ` or call ${account.phone}`} and give this reference: <span className="break-all">{bill.unconfirmed}</span>
+          </p>
+        )}
       </div>
       <ul className="divide-y divide-border rounded-xl border border-border bg-card">
         {bill.lines.map((line, index) => (

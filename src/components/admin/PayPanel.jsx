@@ -4,6 +4,7 @@ import Button from "@/components/ui-kit/Button";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import SelectField from "@/components/ui/select-field";
+import { subscriptionQuote } from "@/lib/hospital/subscriptionQuote";
 
 const PERIODS = [1, 3, 6, 12];
 const money = (kobo) => `₦${((kobo || 0) / 100).toLocaleString("en-NG")}`;
@@ -11,24 +12,21 @@ const money = (kobo) => `₦${((kobo || 0) / 100).toLocaleString("en-NG")}`;
 export default function PayPanel({ data, onPay, busy, error }) {
   const [months, setMonths] = useState("1");
   const plan = data?.plan;
-  const vatPercent = plan?.vat_percent ?? 7.5;
+  const quote = plan ? subscriptionQuote(plan, data.addOns, Number(months) || 1) : null;
 
-  const base = (plan?.price_kobo || 0) * (Number(months) || 1);
-  const vat = Math.round((base * vatPercent) / 100);
-
-  if (!data?.managed) {
+  if (!data?.managed || !quote) {
     return (
       <Panel title="Pay online">
         <p className="p-4 text-[11.5px] leading-relaxed text-muted-foreground">
           The platform operator assigns this facility's plan. Once a plan is assigned, renewal can be
-          paid here by card.
+          paid here.
         </p>
       </Panel>
     );
   }
 
   return (
-    <Panel title="Pay online" meta={data.paymentsReady ? "Card" : "Not configured"}>
+    <Panel title="Pay online" meta={data.paymentsReady ? "Paystack" : "Not configured"}>
       <div className="space-y-3 p-4">
         <ErrorNote error={error} />
 
@@ -46,10 +44,23 @@ export default function PayPanel({ data, onPay, busy, error }) {
               ))}
             </SelectField>
           </Field>
-          <Field label="Due today" hint={`Includes ${vatPercent}% VAT`}>
-            <p className="pt-2 font-heading text-[15px] font-semibold tnum">{money(base + vat)}</p>
+          <Field label="Due today" hint={`Includes ${quote.vat_percent}% VAT`}>
+            <p className="pt-2 font-heading text-[15px] font-semibold tnum">{money(quote.total_kobo)}</p>
           </Field>
         </div>
+
+        <ul className="space-y-1 text-[11.5px] text-muted-foreground">
+          {quote.lines.map((line) => (
+            <li key={line.description} className="flex justify-between gap-3">
+              <span>{line.description}</span>
+              <span className="tnum">{money(line.amount_kobo)}</span>
+            </li>
+          ))}
+          <li className="flex justify-between gap-3">
+            <span>VAT</span>
+            <span className="tnum">{money(quote.vat_kobo)}</span>
+          </li>
+        </ul>
 
         {!data.paymentsReady ? (
           <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
@@ -58,7 +69,7 @@ export default function PayPanel({ data, onPay, busy, error }) {
           </p>
         ) : (
           <Button onClick={() => onPay(Number(months))} disabled={busy} className="w-full">
-            {busy ? "Opening secure checkout…" : `Pay ${money(base + vat)} by card`}
+            {busy ? "Opening secure checkout…" : `Pay ${money(quote.total_kobo)}`}
           </Button>
         )}
 

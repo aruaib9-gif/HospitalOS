@@ -1,7 +1,7 @@
 // node --test tests/bills.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountTotals, addMonths, allocate, attemptState, buildStatement, coveringPackage, depositBalance, invoiceState, looksLikeCard, packageItems, splitInstalments } from "../src/lib/hospital/accountCore.js";
+import { accountTotals, addMonths, allocate, attemptState, buildStatement, coveringPackage, depositBalance, invoiceState, hasCardNumber, looksLikeCard, packageItems, splitInstalments } from "../src/lib/hospital/accountCore.js";
 import { billPrivacy, shapeAccount, statementLabel } from "../src/lib/portal/billCore.js";
 import { DEFAULT_SETTING } from "../src/lib/portal/portalCore.js";
 
@@ -131,4 +131,27 @@ test("card numbers are caught, bank references are not", () => {
   assert.equal(looksLikeCard("5555555555554444"), true);
   assert.equal(looksLikeCard("000013261226190300123456789012"), false);
   assert.equal(looksLikeCard("08031234567"), false);
+});
+
+test("card numbers are found in any typed field, but not in phones, readings, ids or links", () => {
+  assert.equal(hasCardNumber({ body: "my card is 4111-1111-1111-1111 thanks" }), true);
+  assert.equal(hasCardNumber({ lines: [{ note: "5555555555554444" }] }), true);
+  assert.equal(hasCardNumber({ phone: "+2348031234567", notes: "BP 45 50 55 60 65 70 75 80" }), false);
+  assert.equal(hasCardNumber({ patientId: "4111111111111111", fileUri: "/f/4111111111111111" }), false);
+});
+
+test("an instalment that is being confirmed cannot be paid again, and a lost payment names its reference on the bill", () => {
+  const raw = {
+    ...empty,
+    packages: [{ id: "p", name: "ANC", status: "active", items: [], price_kobo: 200 }],
+    instalments: [{ id: "n", package_id: "p", number: 1, due_date: "2026-01-01", amount_kobo: 200, status: "planned", invoice_id: "" }],
+    invoices: [{ id: "a", invoice_number: "INV-1", status: "open", total_kobo: 100, balance_kobo: 100, issued_at: DAY, lines: [] }],
+    attempts: [
+      { id: "1", status: "pending", instalment_id: "n", invoice_ids: [], reference: "HP-N", amount_kobo: 200, returned_at: new Date(view.now - 60_000).toISOString() },
+      { id: "2", status: "pending", invoice_ids: ["a"], reference: "HP-A", amount_kobo: 100, returned_at: new Date(view.now - 31 * 60_000).toISOString() },
+    ],
+  };
+  const { packages, bills } = shapeAccount(me, raw, view);
+  assert.equal(packages[0].next.confirming, true);
+  assert.deepEqual([bills[0].confirming, bills[0].unconfirmed, bills[0].balance_kobo], [false, "HP-A", 100]);
 });

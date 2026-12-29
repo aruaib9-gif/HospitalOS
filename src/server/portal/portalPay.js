@@ -1,6 +1,6 @@
 import "server-only";
 // Paying online. This starts a checkout and reports how it is going. It never
-// marks anything as paid: only the gateway's signed message does (settle.server.js).
+// marks anything as paid: only the gateway's signed message does (settle.js).
 import { defineAction, requireUser } from "@/server/action";
 import { getRequest } from "@/server/action";
 import { z } from "zod";
@@ -32,6 +32,7 @@ function whatToPay(account, { kind, target, amountKobo }) {
   if (kind === "instalment") {
     const row = account.packages.flatMap((p) => p.instalments).find((i) => i.id === target);
     if (!row || row.state === "paid") refuse("This instalment is already paid.");
+    if (row.confirming) refuse("We are still confirming a payment for this instalment. Please wait before you pay again.");
     return { kind, amount: row.left_kobo, invoice_ids: [], instalment_id: row.id };
   }
   const bills = account.bills.filter((b) => b.balance_kobo > 0 && (target === "all" || b.id === target));

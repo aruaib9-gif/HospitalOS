@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { ZodError } from "zod";
 import { getDb } from "@/server/db/store";
 import { getSessionUser, publicUser } from "@/server/auth/session";
+import { hasCardNumber } from "@/lib/hospital/accountCore";
 
 // Server actions of the hospital API. Each module in src/server/hospital/ exports actions built as
 //
@@ -77,6 +78,10 @@ export async function runAction(action, { data, request }) {
         if (err instanceof ZodError) throw new ValidationError(err.issues);
         throw err;
       }
+    }
+    // Card numbers are never kept, whatever box they were typed into.
+    if (def.method !== "GET" && hasCardNumber(input)) {
+      throw Object.assign(new Error("That looks like a card number. Please remove it. Card numbers are never written here."), { status: 400, code: "CARD_NUMBER" });
     }
     return def.handler({ data: input, context });
   });

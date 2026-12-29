@@ -153,9 +153,12 @@ export function shapeAccount(person, raw, view) {
   const packages = shapePackages(raw, privacy);
   const upcoming = packages.flatMap((p) => p.instalments.filter((i) => i.state === "upcoming").map((i) => ({ ...i, package_id: p.id, name: p.name }))).sort((a, b) => a.due_date.localeCompare(b.due_date));
   const attempts = raw.attempts
-    .map((a) => ({ id: a.id, amount_kobo: a.amount_kobo, reference: a.reference, at: a.returned_at || a.received_at, invoice_ids: a.invoice_ids || [], state: attemptState(a, view.now) }))
+    .map((a) => ({ id: a.id, amount_kobo: a.amount_kobo, reference: a.reference, at: a.returned_at || a.received_at, invoice_ids: a.invoice_ids || [], instalment_id: a.instalment_id || "", state: attemptState(a, view.now) }))
     .filter((a) => ["confirming", "unconfirmed"].includes(a.state));
   const confirming = new Set(attempts.filter((a) => a.state === "confirming").flatMap((a) => a.invoice_ids));
+  const confirmingInstalments = new Set(attempts.filter((a) => a.state === "confirming" && a.instalment_id).map((a) => a.instalment_id));
+  const markInstalment = (i) => ({ ...i, confirming: i.state !== "paid" && (confirmingInstalments.has(i.id) || (!!i.bill_id && confirming.has(i.bill_id.slice(2)))) });
+  const lost = (b) => attempts.find((a) => a.state === "unconfirmed" && a.invoice_ids.some((id) => b.invoice_ids.includes(id)))?.reference || "";
   const somethingHidden = bills.some((b) => b.hidden) || packages.some((p) => p.hidden);
 
   return {
@@ -164,8 +167,8 @@ export function shapeAccount(person, raw, view) {
       deposit_kobo: depositBalance(raw.payments),
       package_kobo: sum(packages.filter((p) => p.status === "active"), "balance_kobo"),
     },
-    bills: bills.map((b) => ({ ...b, confirming: b.balance_kobo > 0 && b.invoice_ids.some((id) => confirming.has(id)) })),
-    packages,
+    bills: bills.map((b) => ({ ...b, confirming: b.balance_kobo > 0 && b.invoice_ids.some((id) => confirming.has(id)), unconfirmed: b.balance_kobo > 0 ? lost(b) : "" })),
+    packages: packages.map((p) => ({ ...p, instalments: p.instalments.map(markInstalment), next: p.next && markInstalment(p.next) })),
     upcoming,
     attempts,
     receipts: shapeReceipts(raw, person.name),

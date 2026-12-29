@@ -42,7 +42,7 @@ export default function PackageDetail({ person, account, packageId }) {
             <li key={i.id} className="flex flex-wrap justify-between gap-x-4 px-4 py-3">
               <span>
                 <span className="block font-medium">{longDay(i.due_date)}</span>
-                <span className="block text-[15px] text-muted-foreground">{STATE[i.state]}</span>
+                <span className="block text-[15px] text-muted-foreground">{i.confirming ? "Confirming payment" : STATE[i.state]}</span>
               </span>
               <span className="tnum font-medium">{formatMoney(i.amount_kobo)}</span>
             </li>
@@ -53,7 +53,7 @@ export default function PackageDetail({ person, account, packageId }) {
           <span className="tnum">{formatMoney(pkg.balance_kobo)}</span>
         </p>
       </section>
-      {next && account.providers.length > 0 && (
+      {next && !next.confirming && account.providers.length > 0 && (
         <PayLink person={person} pay={next.bill_id ? { kind: "bills", target: next.bill_id } : { kind: "instalment", target: next.id }}>
           Pay next instalment, {formatMoney(next.left_kobo)}
         </PayLink>

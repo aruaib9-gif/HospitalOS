@@ -167,6 +167,9 @@ export function splitInstalments(price, count, firstDay) {
 // Card numbers are never kept, not even typed into a note by mistake
 // ---------------------------------------------------------------------------
 
+// Sixteen to nineteen digits, together or in fours. Lists of readings, phone
+// numbers and long bank references are not in that shape.
+const CARD_SHAPE = /(?<![\d.])\d{4}(?:[\s-]{0,2}\d{4}){3}(?:[\s-]{0,2}\d{1,3})?(?!\d)/g;
 const CARD_START = /^(4|5[1-5]|2[2-7]|506|507|65)/;
 
 function luhn(digits) {
@@ -180,7 +183,13 @@ function luhn(digits) {
 }
 
 export const looksLikeCard = (text) =>
-  String(text || "")
-    .split(/[^\d -]+/)
-    .map((run) => run.replace(/\D/g, ""))
-    .some((digits) => digits.length >= 13 && digits.length <= 19 && CARD_START.test(digits) && luhn(digits));
+  (String(text || "").match(CARD_SHAPE) || []).map((run) => run.replace(/\D/g, "")).some((digits) => CARD_START.test(digits) && luhn(digits));
+
+// Looks through everything typed into a form. Ids, codes and file links are
+// made by machines and can look like anything.
+const MACHINE_KEY = /(id|ids|uri|url|token|code|cursor|scanned|password|secret)$/i;
+export function hasCardNumber(value, key = "") {
+  if (typeof value === "string") return !MACHINE_KEY.test(key) && looksLikeCard(value);
+  if (Array.isArray(value)) return value.some((item) => hasCardNumber(item, key));
+  return !!value && typeof value === "object" && Object.entries(value).some(([name, item]) => hasCardNumber(item, name));
+}

@@ -6,14 +6,12 @@ import Button from "@/components/ui-kit/Button";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import Field, { inputClass } from "@/components/ui-kit/Field";
 import Panel from "@/components/ui-kit/Panel";
-import StatusPill from "@/components/ui-kit/StatusPill";
 import { savePaymentSetup } from "@/lib/hospital/paymentSetup";
+import { signInAgain } from "@/lib/portal/usePortal";
 
-const Ready = ({ on }) => <StatusPill tone={on ? "success" : "warning"}>{on ? "Platform keys set" : "Platform keys missing"}</StatusPill>;
-
-export default function PaymentSetupForm({ setting, ready }) {
-  const { paystack_name: accountName, ...initial } = setting;
-  const [form, setForm] = useState(initial);
+export default function PaymentSetupForm({ setup }) {
+  const { setting, ready, bank, may_change_payout: mayChange } = setup;
+  const [form, setForm] = useState(setting);
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
   const queryClient = useQueryClient();
   const fn = useAction(savePaymentSetup);
@@ -24,6 +22,7 @@ export default function PaymentSetupForm({ setting, ready }) {
       toast.success("Online payment settings saved");
     },
   });
+  const connected = (ready.paystack && bank) || (ready.flutterwave && form.flutterwave_subaccount);
   return (
     <form
       className="space-y-6"
@@ -32,32 +31,30 @@ export default function PaymentSetupForm({ setting, ready }) {
         save.mutate();
       }}
     >
-      <Panel title="Where the money goes" bodyClassName="space-y-5 p-5">
-        <p className="text-[13px] text-muted-foreground">Each hospital has its own subaccount, linked to its own bank account. The platform operator creates it in the Paystack or Flutterwave dashboard and gives you the code.</p>
-        <div className="space-y-2">
-          <Ready on={ready.paystack} />
-          <Field label="Paystack subaccount code" hint={accountName ? `Pays into ${accountName}. Check that this is your bank account.` : "Starts with ACCT_"}>
-            <input className={inputClass} value={form.paystack_subaccount} onChange={(e) => set("paystack_subaccount", e.target.value.trim())} />
-          </Field>
-        </div>
-        <div className="space-y-2">
-          <Ready on={ready.flutterwave} />
-          <Field label="Flutterwave subaccount ID" hint="Starts with RS_">
-            <input className={inputClass} value={form.flutterwave_subaccount} onChange={(e) => set("flutterwave_subaccount", e.target.value.trim())} />
-          </Field>
-        </div>
-      </Panel>
       <Panel title="What patients can do" bodyClassName="space-y-3 p-5">
+        {!connected && <p className="text-[13px] text-muted-foreground">Connect the bank account first.</p>}
         <label className="flex items-center gap-2 text-[13px]">
-          <input type="checkbox" checked={form.online} onChange={(e) => set("online", e.target.checked)} />
+          <input type="checkbox" checked={form.online} disabled={!connected && !form.online} onChange={(e) => set("online", e.target.checked)} />
           Pay bills, instalments and deposits online
         </label>
         <label className="flex items-start gap-2 text-[13px]">
-          <input type="checkbox" className="mt-1" checked={form.own_accounts} onChange={(e) => set("own_accounts", e.target.checked)} />
-          Get a bank account number of their own. Paystack must approve this for your business first.
+          <input type="checkbox" className="mt-1" checked={form.own_accounts} disabled={!connected && !form.own_accounts} onChange={(e) => set("own_accounts", e.target.checked)} />
+          Get a bank account number of their own. Paystack must approve this for HospitalOS first.
         </label>
       </Panel>
+      {ready.flutterwave && (
+        <Panel title="Flutterwave (optional)" bodyClassName="p-5">
+          <Field label="Flutterwave subaccount ID" hint="Starts with RS_. HospitalOS gives you this.">
+            <input className={inputClass} disabled={!mayChange} value={form.flutterwave_subaccount} onChange={(e) => set("flutterwave_subaccount", e.target.value.trim())} />
+          </Field>
+        </Panel>
+      )}
       <ErrorNote error={save.error} />
+      {save.error?.code === "CONFIRM_FIRST" && (
+        <Button variant="outline" onClick={() => signInAgain()}>
+          Sign in again
+        </Button>
+      )}
       <Button type="submit" size="lg" disabled={save.isPending}>
         Save
       </Button>

@@ -26,21 +26,23 @@ export async function paymentChoices(db, tenantId) {
   return { setting, providers, own_accounts: !!setting.own_accounts && providers.includes("paystack") };
 }
 
-async function call(url, key, body) {
+const NO_CHECKOUT = "The payment page could not be opened. Please try again, or pay at the hospital cashier.";
+
+async function call(url, key, body, { method = body ? "POST" : "GET", refusal = NO_CHECKOUT } = {}) {
   const response = await fetch(url, {
-    method: body ? "POST" : "GET",
+    method,
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const result = await response.json().catch(() => null);
   if (!response.ok || !(result?.status === true || result?.status === "success")) {
     console.error("payment gateway refused", new URL(url).pathname, response.status, result?.message || "");
-    throw new AccessError("The payment page could not be opened. Please try again, or pay at the hospital cashier.", "GATEWAY", 502);
+    throw new AccessError(refusal, "GATEWAY", 502);
   }
   return result.data;
 }
 
-const paystack = (path, body) => call(`https://api.paystack.co${path}`, paystackKey(), body);
+const paystack = (path, body, options) => call(`https://api.paystack.co${path}`, paystackKey(), body, options);
 const flutterwave = (path, body) => call(`https://api.flutterwave.com/v3${path}`, flutterwaveKey(), body);
 
 export async function openCheckout({ provider, setting, reference, amountKobo, method, email, name, facility, returnUrl }) {
@@ -71,9 +73,51 @@ export async function openCheckout({ provider, setting, reference, amountKobo, m
   return data.link;
 }
 
-export async function paystackAccountName(code) {
-  const data = await paystack(`/subaccount/${encodeURIComponent(code)}`);
-  return [data.business_name, data.settlement_bank, data.account_number ? `ending ${String(data.account_number).slice(-4)}` : ""].filter(Boolean).join(", ");
+// ---------------------------------------------------------------------------
+// A hospital's own subaccount, made from its bank account
+// ---------------------------------------------------------------------------
+
+const BANK_TROUBLE = "We could not reach the banks just now. Please try again in a minute.";
+
+export const paystackLive = () => paystackKey().startsWith("sk_live");
+
+export const listBanks = () =>
+  cached(`banks:${paystackLive()}`, 86_400, async () => {
+    const rows = asList(await paystack("/bank?currency=NGN", null, { refusal: BANK_TROUBLE }));
+    const banks = new Map(rows.filter((b) => b.code && b.active !== false && !b.is_deleted).map((b) => [String(b.code), { code: String(b.code), name: b.name }]));
+    return [...banks.values()].sort((a, b) => a.name.localeCompare(b.name));
+  });
+
+// The name the bank itself has for this account.
+export async function bankAccountName({ bankCode, accountNumber }) {
+  const query = new URLSearchParams({ account_number: accountNumber, bank_code: bankCode });
+  const data = await paystack(`/bank/resolve?${query}`, null, { refusal: "The bank did not recognise this account. Check the bank and the 10 digits." });
+  return String(data.account_name || "").trim();
+}
+
+// What the platform keeps from each patient payment. Nothing, unless it is set.
+export function platformPercent() {
+  const percent = Number(process.env.PAYSTACK_PLATFORM_PERCENT);
+  return percent > 0 && percent < 100 ? percent : 0;
+}
+
+// An existing subaccount is pointed at the new bank account, so there is only
+// ever one for each hospital and its code never changes.
+export async function saveSubaccount({ code, tenant, bankCode, accountNumber }) {
+  const details = {
+    business_name: tenant.name,
+    settlement_bank: bankCode,
+    account_number: accountNumber,
+    percentage_charge: platformPercent(),
+    description: "Patient payments",
+    ...(tenant.contact_email ? { primary_contact_email: tenant.contact_email } : {}),
+    metadata: JSON.stringify({ tenant_id: tenant.id }),
+  };
+  const refusal = "Paystack did not accept this bank account. Nothing was changed. Please try again, or use another account.";
+  const data = code ? await paystack(`/subaccount/${encodeURIComponent(code)}`, details, { method: "PUT", refusal }) : await paystack("/subaccount", details, { refusal });
+  const saved = data?.subaccount_code || code;
+  if (!/^ACCT_\w+$/.test(saved || "")) throw new AccessError(refusal, "GATEWAY", 502);
+  return saved;
 }
 
 // The gateway needs one customer per account number. Families share an email,

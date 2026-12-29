@@ -10,16 +10,17 @@ import PatientTimeline from "@/components/flow/PatientTimeline";
 import useLiveView from "@/components/flow/useLiveView";
 import { unlockChime } from "@/lib/chime";
 import { getTicketPage, setSteppedOut } from "@/lib/hospital/flowPublic";
+import { patientPoll } from "@/lib/hospital/flowQueries";
 import { cn } from "@/lib/utils";
 
-const TICKET_POLL_MS = 8_000;
+const ticketPoll = patientPoll(8_000);
 
 function TicketPage() {
   const { token } = useParams();
   const load = useAction(getTicketPage);
   const stepOut = useAction(setSteppedOut);
   const [sound, setSound] = useState(false);
-  const query = useQuery({ queryKey: ["ticket", token], queryFn: () => load({ data: { token } }), refetchInterval: TICKET_POLL_MS });
+  const query = useQuery({ queryKey: ["ticket", token], queryFn: () => load({ data: { token } }), refetchInterval: ticketPoll });
   const { data, refetch } = query;
   const { view, paused } = useLiveView({ view: data?.view, fetchedAt: query.dataUpdatedAt });
   const toggle = useMutation({ mutationFn: (out) => stepOut({ data: { token, out } }), onSuccess: () => refetch() });

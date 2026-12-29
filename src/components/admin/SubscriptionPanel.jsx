@@ -127,8 +127,7 @@ export default function SubscriptionPanel() {
                   Changes
                 </p>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">
-                  Ask the platform operator to renew, change the plan or add a module. Card renewal
-                  appears on the Subscription page once online payments are enabled.
+                  Renew on the Subscription page. To change the plan or add a module, contact HospitalOS.
                 </p>
               </div>
             </div>

@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useAction } from "@/lib/rpc";
+import BankAccountPanel from "@/components/portal-desk/BankAccountPanel";
 import PaymentSetupForm from "@/components/portal-desk/PaymentSetupForm";
 import ErrorNote from "@/components/ui-kit/ErrorNote";
 import PageHeader from "@/components/ui-kit/PageHeader";
@@ -15,7 +16,12 @@ function PaymentSetupPage() {
       <PageHeader title="Online payments" description="Let patients pay from the portal by card, bank transfer or USSD." />
       <ErrorNote error={error} />
       {!data && !error && <div className="h-64 animate-pulse rounded-xl bg-muted" />}
-      {data && <PaymentSetupForm key={data.setting.paystack_name} setting={data.setting} ready={data.ready} />}
+      {data && (
+        <>
+          <BankAccountPanel setup={data} />
+          <PaymentSetupForm setup={data} />
+        </>
+      )}
     </div>
   );
 }

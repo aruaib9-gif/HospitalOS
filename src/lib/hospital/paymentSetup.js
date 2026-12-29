@@ -3,4 +3,7 @@
 import { action } from "@/lib/rpc";
 
 export const getPaymentSetup = action("paymentSetup", "getPaymentSetup");
+export const getBanks = action("paymentSetup", "getBanks");
+export const checkBankAccount = action("paymentSetup", "checkBankAccount");
+export const connectBankAccount = action("paymentSetup", "connectBankAccount");
 export const savePaymentSetup = action("paymentSetup", "savePaymentSetup");

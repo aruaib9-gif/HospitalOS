@@ -57,6 +57,7 @@ export async function POST(request) {
     if (settled.status !== "unknown") return Response.json({ status: true, payment: settled.status });
 
     const result = await pay.activateFromCharge(db, payload.data, { source: "webhook" });
+    if (result.busy) return Response.json({ status: false, message: "Still being recorded" }, { status: 409 });
     return Response.json({
       status: true,
       activated: !!result.activated,

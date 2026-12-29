@@ -58,7 +58,7 @@ function SubscriptionPage() {
     setBusy(true);
     try {
       const result = await start({
-        data: { months: Number(months) || 1, origin: window.location.origin },
+        data: { months: Number(months) || 1 },
       });
       window.location.href = result.authorizationUrl;
     } catch (err) {

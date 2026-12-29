@@ -32,3 +32,22 @@ export function mailStaffAlert(to, { headline, message, path }) {
     }),
   });
 }
+
+// Sent to every administrator, so one person cannot quietly redirect the money.
+export function mailPayoutChange(to, { facility, where, by }) {
+  return sendEmail({
+    to,
+    subject: "Where patient payments are paid has changed",
+    ...renderEmail({
+      preheader: `${facility}: check that this was expected.`,
+      heading: "The account for patient payments has changed",
+      paragraphs: [`Online payments to ${facility} are now paid into the account below.`, "If you did not expect this, turn off online payments now and find out who made the change."],
+      details: [
+        ["Paid into", where],
+        ["Changed by", by],
+      ],
+      button: { label: "Check online payments", url: appUrl("/admin/payments") },
+      note: "Every administrator of the hospital gets this message.",
+    }),
+  });
+}

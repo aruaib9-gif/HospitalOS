@@ -8,7 +8,9 @@ import { getRoom } from "@/lib/hospital/flowRoom";
 
 // Queue screens keep themselves current by asking again every few seconds (the server shares the
 // reads behind them between screens, see viewDay). A hidden tab stops asking.
-export const POLL_MS = 5_000;
+export const POLL_MS = 4_000;
+// A patient's own page asks gently, and quickly while a payment is holding them up.
+export const patientPoll = (gentle) => (query) => (query.state.data?.view?.steps?.some((s) => s.key.startsWith("payment") && !["done", "skipped"].includes(s.state)) ? POLL_MS : gentle);
 
 // `live` is false once the last check failed, so the screen can say it may be old.
 function useFlowView(key, load) {

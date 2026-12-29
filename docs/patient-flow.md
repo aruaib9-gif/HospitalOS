@@ -71,5 +71,5 @@ Views of the boards are audited once per person every 15 minutes, and every call
 
 - SMS, WhatsApp and web push: patients are told on their ticket page and the waiting screen only.
 - On-site hub and GSM modem. Call-next stops when the internet is down.
-- Nothing is pushed. Screens ask again on a timer (`POLL_MS` in `src/lib/hospital/flowQueries.js`): staff boards and waiting screens every 5 seconds, ticket pages every 8. A busy hospital needs a load test before go-live.
+- Nothing is pushed. Screens ask again on a timer (`POLL_MS` in `src/lib/hospital/flowQueries.js`): staff boards and waiting screens every 4 seconds, so a paid step shows as ready within 5. Ticket pages ask every 8 seconds, or every 4 while a payment is open. A busy hospital needs a load test before go-live.
 - Not built: Pidgin, Yoruba, Hausa and Igbo wording, patient photos, editing visit types.

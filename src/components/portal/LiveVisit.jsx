@@ -6,15 +6,18 @@ import CheckInCard from "@/components/portal/CheckInCard";
 import PortalError from "@/components/portal/PortalError";
 import Button from "@/components/ui-kit/Button";
 import { unlockChime } from "@/lib/chime";
+import { patientPoll } from "@/lib/hospital/flowQueries";
 import { lagosTime } from "@/lib/hospital/bookingCore";
 import { stepOut } from "@/lib/portal/portalVisit";
 import { usePortalAction, useVisit } from "@/lib/portal/usePortal";
 import { cn } from "@/lib/utils";
 import { withSearch } from "@/lib/href";
 
+const visitPoll = patientPoll(10_000);
+
 export default function LiveVisit({ person }) {
   const [sound, setSound] = useState(false);
-  const { data, error, dataUpdatedAt, refetch } = useVisit(person.id, { refetchInterval: 10_000, networkMode: "always" });
+  const { data, error, dataUpdatedAt, refetch } = useVisit(person.id, { refetchInterval: visitPoll, networkMode: "always" });
   const { view, at, paused } = useLiveView({ view: data?.view, fetchedAt: dataUpdatedAt });
   const toggle = usePortalAction(stepOut);
 

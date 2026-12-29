@@ -1,5 +1,8 @@
 import "server-only";
-import { appOrigin } from "@/server/mail";
+import { after } from "next/server";
+import { appOrigin, appUrl, sendEmail } from "@/server/mail";
+import { renderEmail } from "@/server/emailTemplate";
+import { forget } from "@/server/hospital/cache";
 // Platform payments. Paystack is the rail for Nigerian facilities.
 //
 // Two independent proofs can activate a subscription, and both are server-side:
@@ -43,7 +46,7 @@ export const formatKobo = (kobo) =>
 // Provider calls
 // ---------------------------------------------------------------------------
 
-export async function initializeTransaction({ email, amountKobo, ref, metadata, callbackUrl }) {
+export async function initializeTransaction({ email, amountKobo, ref, metadata }) {
   const key = paystackKey();
   if (!key) {
     throw Object.assign(
@@ -62,7 +65,7 @@ export async function initializeTransaction({ email, amountKobo, ref, metadata, 
       amount: Math.round(amountKobo),
       currency: "NGN",
       reference: ref,
-      callback_url: `${callbackUrl || APP_URL}/admin/subscription?verify=${encodeURIComponent(ref)}`,
+      callback_url: `${APP_URL}/admin/subscription?verify=${encodeURIComponent(ref)}`,
       metadata,
     }),
   });
@@ -119,121 +122,108 @@ export async function verifySignature(rawBody, signature) {
 // Activation — the only place a subscription is granted by money
 // ---------------------------------------------------------------------------
 
+const STUCK_MS = 60_000;
+const nowIso = () => new Date().toISOString();
+const latest = async (entity, query) => asList(await entity.filter(query, { sort: "-created_date", limit: 1 }))[0] || null;
+const won = (result) => Number(result?.updated ?? 0) > 0;
+
+// One line in the platform's payment log for each reference.
+async function logCharge(db, charge, source, fields) {
+  const key = `paystack:charge:${charge.reference}`;
+  const row = {
+    ...fields,
+    provider: "paystack",
+    source,
+    event_type: "charge.success",
+    reference: charge.reference,
+    idempotency_key: key,
+    amount_kobo: Number(charge.amount) || 0,
+    currency: charge.currency || "NGN",
+    signature_valid: true,
+    processed: fields.outcome !== "error",
+    // The rest of the message can hold a reusable card token, so it is not kept.
+    payload: { id: charge.id || "", channel: charge.channel || "", paid_at: charge.paid_at || "" },
+  };
+  const seen = await latest(db.PaymentEvent, { idempotency_key: key });
+  if (!seen) await db.PaymentEvent.create({ ...row, received_at: nowIso() });
+  else if (seen.outcome !== "processed") await db.PaymentEvent.update(seen.id, row);
+}
+
+// The webhook and the payer's return often arrive together. Only the one that
+// moves the invoice to "processing" may extend the subscription.
+async function claimInvoice(db, invoice) {
+  const mark = { status: "processing", claimed_at: nowIso() };
+  if (won(await db.PlatformInvoice.updateMany({ id: invoice.id, status: { $in: ["open", "void"] } }, { $set: mark }))) return "mine";
+  const now = await db.PlatformInvoice.get(invoice.id);
+  if (now.status === "paid") return "duplicate";
+  if (Date.now() - Date.parse(now.claimed_at) < STUCK_MS) return "busy";
+  return won(await db.PlatformInvoice.updateMany({ id: invoice.id, status: "processing", claimed_at: now.claimed_at }, { $set: mark })) ? "mine" : "busy";
+}
+
 /**
- * Turns a verified charge into service. Idempotent on the provider reference:
- * a webhook and a verification for the same charge activate exactly once.
+ * Turns a verified charge into service. Safe to repeat: a webhook and a
+ * verification for the same charge activate once, and a retry after a crash
+ * half way finishes the job without adding a second period.
  */
 export async function activateFromCharge(db, charge, { source = "webhook" } = {}) {
   const ref = charge?.reference;
   if (!ref) return { activated: false, reason: "no reference" };
 
-  const idempotencyKey = `paystack:charge:${ref}`;
-  const seen = asList(
-    await db.PaymentEvent.filter({ idempotency_key: idempotencyKey }, { limit: 1 }),
-  )[0];
-  if (seen) return { activated: false, duplicate: true, outcome: seen.outcome };
+  const invoice = await latest(db.PlatformInvoice, { payment_reference: ref });
+  const refuse = async (outcome, detail, reason) => {
+    await logCharge(db, charge, source, { outcome, detail, tenant_id: invoice?.tenant_id || "" });
+    return { activated: false, reason };
+  };
+  if (!invoice) return refuse("ignored", "No invoice carries this reference.", "unknown reference");
+  if (invoice.status === "paid") return { activated: false, duplicate: true };
 
-  const event = await db.PaymentEvent.create({
-    provider: "paystack",
-    source,
-    event_type: "charge.success",
-    reference: ref,
-    idempotency_key: idempotencyKey,
-    tenant_id: charge?.metadata?.tenant_id || "",
-    amount_kobo: Number(charge?.amount) || 0,
-    currency: charge?.currency || "NGN",
-    signature_valid: true,
-    processed: false,
-    outcome: "ignored",
-    payload: charge,
-    received_at: new Date().toISOString(),
-  });
+  const paid = Number(charge.amount) || 0;
+  if (paid !== Number(invoice.total_kobo)) return refuse("error", `Amount mismatch: provider ${paid} kobo, invoice ${invoice.total_kobo} kobo.`, "amount mismatch");
+  if ((charge.currency || "NGN") !== (invoice.currency || "NGN")) return refuse("error", `Currency mismatch: ${charge.currency}.`, "currency mismatch");
+  const tenant = await db.Tenant.get(invoice.tenant_id).catch(() => null);
+  if (!tenant) return refuse("error", "Facility no longer exists.", "unknown facility");
 
-  const settle = (patch) =>
-    db.PaymentEvent.update(event.id, { ...patch, processed: true });
+  const claimed = await claimInvoice(db, invoice);
+  if (claimed !== "mine") return { activated: false, duplicate: claimed === "duplicate", busy: claimed === "busy" };
 
   try {
-    const invoice = asList(
-      await db.PlatformInvoice.filter(
-        { payment_reference: ref },
-        { sort: "-created_date", limit: 1 },
-      ),
-    )[0];
-    if (!invoice) {
-      await settle({ outcome: "ignored", detail: "No invoice carries this reference." });
-      return { activated: false, reason: "unknown reference" };
-    }
-    if (invoice.status === "paid") {
-      await settle({ outcome: "duplicate", detail: "Invoice was already settled." });
-      return { activated: false, duplicate: true };
-    }
+    const [plan, sub] = await Promise.all([latest(db.Plan, { key: invoice.plan_key }), latest(db.Subscription, { tenant_id: tenant.id })]);
 
-    const paid = Number(charge?.amount) || 0;
-    if (paid !== Number(invoice.total_kobo)) {
-      await settle({
-        outcome: "error",
-        detail: `Amount mismatch: provider ${paid} kobo, invoice ${invoice.total_kobo} kobo.`,
-      });
-      return { activated: false, reason: "amount mismatch" };
+    // The new period is written on the invoice before it is used, so a retry
+    // uses the same dates. A renewal starts when the paid or trial time ends.
+    let { service_from: from, service_to: to } = await db.PlatformInvoice.get(invoice.id);
+    if (!to) {
+      const runsOut = sub?.status === "trialing" ? sub.trial_until : sub?.current_period_end;
+      const start = Math.max(Date.now(), Date.parse(runsOut || "") || 0);
+      from = new Date(start).toISOString();
+      to = new Date(start + Math.max(1, Math.round(invoice.months || 1)) * 30 * DAY).toISOString();
+      await db.PlatformInvoice.update(invoice.id, { service_from: from, service_to: to });
     }
-    if ((charge?.currency || "NGN") !== (invoice.currency || "NGN")) {
-      await settle({ outcome: "error", detail: `Currency mismatch: ${charge?.currency}.` });
-      return { activated: false, reason: "currency mismatch" };
-    }
-
-    const tenant = await db.Tenant.get(invoice.tenant_id).catch(() => null);
-    if (!tenant) {
-      await settle({ outcome: "error", detail: "Facility no longer exists." });
-      return { activated: false, reason: "unknown facility" };
-    }
-    const plan = asList(
-      await db.Plan.filter({ key: invoice.plan_key }, { limit: 1 }),
-    )[0];
-
-    const now = Date.now();
-    const sub = asList(
-      await db.Subscription.filter(
-        { tenant_id: tenant.id },
-        { sort: "-created_date", limit: 1 },
-      ),
-    )[0];
-
-    // Renewal extends the current period; a fresh start begins now.
-    const periodEnd = sub?.current_period_end ? new Date(sub.current_period_end).getTime() : 0;
-    const base = Math.max(now, periodEnd);
-    const months = Math.max(1, Math.round(invoice.months || 1));
-    const end = base + months * 30 * DAY;
+    const end = Date.parse(to);
     const dunningDays = plan?.dunning_days ?? 3;
     const graceDays = plan?.grace_days ?? 14;
-
     const patch = {
       plan_key: invoice.plan_key,
       status: "active",
-      current_period_start: new Date(base).toISOString(),
-      current_period_end: new Date(end).toISOString(),
+      current_period_start: from,
+      current_period_end: to,
       dunning_until: new Date(end + dunningDays * DAY).toISOString(),
       grace_until: new Date(end + (dunningDays + graceDays) * DAY).toISOString(),
       trial_until: "",
-      price_kobo: Number(invoice.total_kobo) || 0,
+      price_kobo: Number(invoice.price_kobo ?? plan?.price_kobo) || 0,
       currency: invoice.currency || "NGN",
       provider: "paystack",
       last_payment_reference: ref,
       cancelled_at: "",
       cancel_reason: "",
       updated_by_name: "Verified payment",
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso(),
     };
+    const saved = sub ? await db.Subscription.update(sub.id, patch) : await db.Subscription.create({ tenant_id: tenant.id, ...patch });
 
-    const saved = sub
-      ? await db.Subscription.update(sub.id, patch)
-      : await db.Subscription.create({ tenant_id: tenant.id, ...patch });
-
-    await db.PlatformInvoice.update(invoice.id, {
-      status: "paid",
-      paid_at: new Date().toISOString(),
-    });
-    await settle({ outcome: "processed", tenant_id: tenant.id, detail: "Subscription activated." });
-
+    await db.PlatformInvoice.update(invoice.id, { status: "paid", paid_at: nowIso() });
+    forget(`plan:${tenant.id}`);
+    await logCharge(db, charge, source, { outcome: "processed", tenant_id: tenant.id, detail: "Subscription activated." });
     await writeAudit(
       db,
       { staff: { tenant_id: tenant.id, full_name: "Paystack", staff_role: "payment_provider" } },
@@ -242,13 +232,34 @@ export async function activateFromCharge(db, charge, { source = "webhook" } = {}
         tenantId: tenant.id,
         resourceType: "Subscription",
         resourceId: saved.id,
-        detail: `Payment ${ref} verified for ${formatKobo(invoice.total_kobo)}; ${plan?.name || invoice.plan_key} active until ${new Date(end).toISOString().slice(0, 10)}`,
+        detail: `Payment ${ref} verified for ${formatKobo(invoice.total_kobo)}; ${plan?.name || invoice.plan_key} active until ${to.slice(0, 10)}`,
       },
     );
-
+    const receiptTo = invoice.payer_email || tenant.contact_email;
+    if (receiptTo) after(mailSubscriptionPaid(receiptTo, { facility: tenant.name, invoice, until: to }).catch((error) => console.error("subscription receipt not sent", error?.message)));
     return { activated: true, subscription: saved };
   } catch (error) {
-    await settle({ outcome: "error", detail: String(error?.message || error) }).catch(() => {});
+    await logCharge(db, charge, source, { outcome: "error", tenant_id: tenant.id, detail: String(error?.message || error) }).catch(() => {});
     throw error;
   }
+}
+
+function mailSubscriptionPaid(to, { facility, invoice, until }) {
+  return sendEmail({
+    to,
+    subject: `Payment received, ${invoice.invoice_number}`,
+    ...renderEmail({
+      preheader: `${formatKobo(invoice.total_kobo)} received. Thank you.`,
+      heading: "We have received your payment",
+      paragraphs: [`The HospitalOS subscription for ${facility} is active.`],
+      details: [
+        ["Invoice", invoice.invoice_number],
+        ["For", invoice.description],
+        ["VAT", formatKobo(invoice.vat_kobo)],
+        ["Total paid", formatKobo(invoice.total_kobo)],
+        ["Active until", new Date(until).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" })],
+      ],
+      button: { label: "See your subscription", url: appUrl("/admin/subscription") },
+    }),
+  });
 }

@@ -67,7 +67,7 @@ export const useResults = (patientId) => usePortalQuery(getResults, ["results", 
 export const useMedicines = (patientId) => usePortalQuery(getMedicines, ["medicines", patientId], { patientId }, { staleTime: 60_000 });
 export const useDocuments = (patientId) => usePortalQuery(getDocuments, ["documents", patientId], { patientId }, { staleTime: 60_000 });
 
-export const useBills = (patientId, options) => usePortalQuery(getBills, ["bills", patientId], { patientId }, { staleTime: 30_000, ...options });
+export const useBills = (patientId, options) => usePortalQuery(getBills, ["bills", patientId], { patientId }, { staleTime: 30_000, refetchInterval: (query) => (query.state.data?.attempts?.some((a) => a.state === "confirming") ? 15_000 : false), ...options });
 export const usePayment = (reference, options) => usePortalQuery(getPayment, ["payment", reference], { reference }, options);
 
 export const useHeldResults = () => usePortalQuery(listHeldResults, ["held"], null, { refetchInterval: 120_000 });

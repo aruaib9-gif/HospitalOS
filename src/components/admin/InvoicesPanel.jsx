@@ -5,7 +5,7 @@ import StatusPill from "@/components/ui-kit/StatusPill";
 const money = (kobo) =>
   `₦${((kobo || 0) / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const TONE = { open: "warning", paid: "success", void: "neutral" };
+const TONE = { open: "warning", processing: "info", paid: "success", void: "neutral" };
 
 export default function InvoicesPanel({ invoices, onPay, busy, canPay = false }) {
   const rows = invoices || [];
@@ -14,7 +14,7 @@ export default function InvoicesPanel({ invoices, onPay, busy, canPay = false })
     <Panel title="Invoices" meta="Platform subscription">
       {rows.length === 0 ? (
         <p className="p-4 text-[11.5px] leading-relaxed text-muted-foreground">
-          No invoices yet. A card payment creates one here the moment it is verified.
+          No invoices yet. One appears here when you start a payment.
         </p>
       ) : (
         <div className="divide-y divide-border">

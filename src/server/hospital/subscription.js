@@ -17,6 +17,7 @@ import {
   resolveEntitlement,
 } from "@/lib/hospital/entitlement";
 import { expandModules, validateSelection } from "@/lib/hospital/modules";
+import { subscriptionQuote } from "@/lib/hospital/subscriptionQuote";
 
 const DAY = 86_400_000;
 const platform = (db, user, action) =>
@@ -447,13 +448,14 @@ export const getEntitlement = defineAction({ method: "GET" })
 
     const { paystackConfigured } = await import("@/server/hospital/payments");
     const entitlement = await resolveEntitlement(db, tenant);
-    const [branches, staff, invoices] = await Promise.all([
+    const [branches, staff, invoices, sub] = await Promise.all([
       db.Branch.count({ tenant_id: tenant.id }),
       db.StaffProfile.count({ tenant_id: tenant.id }),
       db.PlatformInvoice.filter(
         { tenant_id: tenant.id },
         { sort: "-created_date", limit: 12 },
       ),
+      currentSub(db, tenant.id),
     ]);
 
     let plan = null;
@@ -479,6 +481,7 @@ export const getEntitlement = defineAction({ method: "GET" })
     return {
       ...entitlement,
       plan,
+      addOns: sub?.add_on_modules || [],
       usage: { branches, staff },
       invoices: asList(invoices),
       paymentsReady: paystackConfigured(),
@@ -494,14 +497,7 @@ export const startSubscriptionCheckout = defineAction({ method: "POST" })
   .middleware([requireUser])
   .validator(
     z.object({
-      months: z.number().min(1).max(12),
-      // Where the provider returns the browser. Only affects the redirect; the
-      // subscription still activates only on a server-verified payment.
-      origin: z
-        .string()
-        .max(120)
-        .regex(/^https:\/\/[a-z0-9.-]+$/i)
-        .optional(),
+      months: z.number().int().min(1).max(12),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -522,32 +518,13 @@ export const startSubscriptionCheckout = defineAction({ method: "POST" })
       throw Object.assign(new Error("This facility has no plan to renew."), { status: 400 });
     }
 
-    const months = Math.round(data.months);
+    const { months } = data;
     const sub = await currentSub(db, tenant.id);
-    const addOns = sub?.add_on_modules || [];
-
-    // The amount is computed here, from the plan, never taken from the browser.
-    const lines = [
-      {
-        description: `${plan.name} plan, ${months} month${months === 1 ? "" : "s"}`,
-        quantity: months,
-        unit_kobo: money(plan.price_kobo),
-        amount_kobo: money(plan.price_kobo) * months,
-      },
-    ];
-    for (const code of addOns) {
-      const unit = money(plan.module_prices?.[code] || 0);
-      if (!unit) continue;
-      lines.push({
-        description: `${code} add-on module`,
-        quantity: months,
-        unit_kobo: unit,
-        amount_kobo: unit * months,
-      });
+    // The amount is worked out here, from the plan, never taken from the browser.
+    const quote = subscriptionQuote(plan, sub?.add_on_modules || [], months);
+    if (quote.total_kobo < 10_000) {
+      throw Object.assign(new Error("There is nothing to pay for this plan."), { status: 400 });
     }
-    const amount = lines.reduce((sum, l) => sum + l.amount_kobo, 0);
-    const vat = Math.round((amount * (plan.vat_percent ?? 7.5)) / 100);
-    const total = amount + vat;
 
     const count = await db.PlatformInvoice.count({ tenant_id: tenant.id });
     const now = new Date();
@@ -562,10 +539,12 @@ export const startSubscriptionCheckout = defineAction({ method: "POST" })
       months,
       period_start: now.toISOString(),
       period_end: periodEnd.toISOString(),
-      lines,
-      amount_kobo: amount,
-      vat_kobo: vat,
-      total_kobo: total,
+      lines: quote.lines,
+      amount_kobo: quote.amount_kobo,
+      vat_kobo: quote.vat_kobo,
+      total_kobo: quote.total_kobo,
+      price_kobo: quote.price_kobo,
+      payer_email: context.user.email,
       currency: plan.currency || "NGN",
       status: "open",
       issued_at: now.toISOString(),
@@ -578,9 +557,8 @@ export const startSubscriptionCheckout = defineAction({ method: "POST" })
     try {
       const init = await pay.initializeTransaction({
         email: tenant.contact_email || context.user.email,
-        amountKobo: total,
+        amountKobo: quote.total_kobo,
         ref,
-        callbackUrl: data.origin,
         metadata: {
           tenant_id: tenant.id,
           plan_key: plan.key,
@@ -589,7 +567,9 @@ export const startSubscriptionCheckout = defineAction({ method: "POST" })
           invoice_number: invoice.invoice_number,
         },
       });
-      return { authorizationUrl: init.authorizationUrl, reference: init.reference, total };
+      // Earlier attempts that were never paid. If one is paid after all, it still counts.
+      await db.PlatformInvoice.updateMany({ tenant_id: tenant.id, status: "open", id: { $ne: invoice.id } }, { $set: { status: "void" } });
+      return { authorizationUrl: init.authorizationUrl, reference: init.reference, total: quote.total_kobo };
     } catch (error) {
       await db.PlatformInvoice.update(invoice.id, { status: "void" }).catch(() => {});
       throw error;
@@ -611,17 +591,17 @@ export const confirmSubscriptionPayment = defineAction({ method: "POST" })
     }
 
     const pay = await import("@/server/hospital/payments");
+    const invoice = asList(await db.PlatformInvoice.filter({ payment_reference: data.reference, tenant_id: tenant.id }, { limit: 1 }))[0];
+    if (!invoice) throw Object.assign(new Error("We cannot find that payment for this facility."), { status: 404 });
+    if (invoice.status === "paid") return { activated: false, duplicate: true };
     const charge = await pay.verifyTransaction(data.reference);
 
     if (charge?.status !== "success") {
       return { activated: false, reason: "The payment is not complete yet." };
     }
-    if (charge?.metadata?.tenant_id && charge.metadata.tenant_id !== tenant.id) {
-      throw Object.assign(new Error("That payment belongs to another facility."), { status: 403 });
-    }
 
     const result = await pay.activateFromCharge(db, charge, { source: "verify" });
-    return { activated: !!result.activated, duplicate: !!result.duplicate };
+    return { activated: !!result.activated, duplicate: !!result.duplicate, reason: result.busy ? "We are recording your payment. Refresh this page in a minute." : result.reason ? "The payment does not match the invoice. Contact support with your reference." : "" };
   });
 
 // ---------------------------------------------------------------------------
